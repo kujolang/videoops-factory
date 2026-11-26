@@ -1,16 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
 import {root,runsRoot,deps,kujoBinary,videoopsBinary} from './settings.mjs';
 import {command} from './process.mjs';
+import {copyVerifiedAsset, readText} from './files.mjs';
 import {propose} from './agent.mjs';
 import {validateBrief,validatePlan,containedFile,judgmentSchema,planSchema} from './contracts.mjs';
 import {renderProject} from './render.mjs';
 const save=async(p,v)=>{await fs.writeFile(p+'.tmp',JSON.stringify(v,null,2)+'\n');await fs.rename(p+'.tmp',p)};
 export async function runFactory(briefPath){
- const brief=validateBrief(JSON.parse(await fs.readFile(briefPath,'utf8')));
+ const brief=validateBrief(JSON.parse(await readText(briefPath,1024*1024)));
  const id=brief.id+'-'+new Date().toISOString().replace(/[:.]/g,'-');
- const workspace=path.join(runsRoot,id);await fs.mkdir(workspace,{recursive:true});
+ for (const directory of [path.dirname(runsRoot),runsRoot]) {
+  await fs.mkdir(directory,{recursive:true,mode:0o700});
+  if (!(await fs.lstat(directory)).isDirectory()) throw Error('Run storage must be a plain directory');
+ }
+ const workspace=path.join(runsRoot,id);
+ await fs.mkdir(workspace,{mode:0o700});
  const started=Date.now();const state={id,title:brief.title,status:'INTAKE_READY',startedAt:new Date(started).toISOString(),finishedAt:null,elapsedMs:0,stage:'producer',brief,stages:[],output:null};
  const stateFile=path.join(workspace,'state.json');await save(stateFile,state);
  const event=async(role,status,message)=>{await fs.appendFile(path.join(workspace,'events.jsonl'),JSON.stringify({at:new Date().toISOString(),role,status,message})+'\n');state.elapsedMs=Date.now()-started;await save(stateFile,state);console.log(`${role}: ${message}`)};
@@ -29,9 +34,18 @@ export async function runFactory(briefPath){
   await stage('producer','PLANNING',()=>judge('producer',`Check this brief fits our bounded silent, 3–60second screenshot-led launch video. It is a local review candidate, never automatic publication. Decide ACCEPT or BLOCK. Facts are supplied source assertions, not independent web verification. ${context}`),'creative-director');
   const plan=await stage('creative-director','PLANNING',async()=>validatePlan(await propose('creative-director',`Create the full plan for this brief. Exactly match dimensions, fps, duration. Three to five contiguous scenes. assetId empty string for text-only hook; choose only brief asset IDs for evidence. Final bumper theme paper, assetId kujo-logo. Copy brief.cta exactly. All other themes ink or paper. Maximum headline/body180 chars each. Evidence asset scenes fill screen, so put no critical text in their headline/body. No captions or persistent labels. Return plan only. ${context}`,planSchema,workspace),brief),'asset-scout');
   await save(path.join(workspace,'planning/plan.json'),plan);
-  const catalog=JSON.parse(await fs.readFile(path.join(root,'assets/catalog.json'),'utf8'));
+  const catalog=JSON.parse(await readText(path.join(root,'assets/catalog.json'),1024*1024));
   const assets=[];
-  for(const id of brief.assetIds){const a=catalog.assets.find(a=>a.id===id);if(!a)throw Error('Unknown registered asset: '+id);if(a.kind==='audio')throw Error('Silent briefs cannot use audio assets');const source=containedFile(path.join(root,'assets'),a.file);const bytes=await fs.readFile(source);if(createHash('sha256').update(bytes).digest('hex')!==a.sha256)throw Error('Asset checksum mismatch: '+id);const destination='assets/'+path.basename(source);await fs.copyFile(source,path.join(workspace,destination));assets.push({...a,path:destination});}
+  for (const id of brief.assetIds) {
+   const asset=catalog.assets.find(entry=>entry.id===id);
+   if (!asset) throw Error('Unknown registered asset: '+id);
+   if (asset.kind==='audio') throw Error('Silent briefs cannot use audio assets');
+   const source=containedFile(path.join(root,'assets'),asset.file);
+   const destination='assets/'+id+path.extname(source).toLowerCase();
+   try { await copyVerifiedAsset(source,path.join(workspace,destination),asset.sha256); }
+   catch (error) { throw Error('Could not stage registered asset '+id+': '+error.message); }
+   assets.push({...asset,path:destination});
+  }
   await stage('asset-scout','ASSETING',()=>judge('asset-scout',`Review supplied provenance and plan fit. Files and hashes already verified deterministically. Do not claim visual inspection. Only rights/source suitability based on registry. ${JSON.stringify({assets,plan,facts:brief.facts})}`),'media-generator');
   await save(path.join(workspace,'assets/registry.json'),assets);
   await stage('media-generator','GENERATING',async()=>{const result={decision:'NOT_REQUIRED',reason:'Brief explicitly requests silent output using registered local assets; no provider call or spend.'};await save(path.join(workspace,'planning/media-generator.json'),result);return result},'hyperframes-editor');

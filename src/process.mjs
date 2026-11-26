@@ -1,4 +1,59 @@
-import {spawn} from 'node:child_process';
-export function command(bin,args,{cwd,env={},input='',timeout=600000,maxBytes=4000000}={}){
- return new Promise((resolve,reject)=>{const child=spawn(bin,args,{cwd,env:{...process.env,...env},stdio:['pipe','pipe','pipe']});let out='',err='',failure;const timer=setTimeout(()=>{failure=Error('Command timed out');child.kill('SIGTERM');},timeout);const capture=(kind,b)=>{if(kind==='out')out+=b;else err+=b;if(out.length+err.length>maxBytes){failure=Error('Command exceeded output limit');child.kill('SIGTERM');}};child.stdout.on('data',b=>capture('out',b));child.stderr.on('data',b=>capture('err',b));child.on('error',e=>{clearTimeout(timer);reject(e)});child.on('close',code=>{clearTimeout(timer);if(failure)reject(failure);else if(code!==0)reject(Error(`${bin} failed (${code}): ${err.slice(-2500)}`));else resolve({out,err,code});});child.stdin.on('error',()=>{});child.stdin.end(input);});
+import { spawn } from 'node:child_process';
+
+export function command(bin, args, {
+  cwd, env = {}, inheritEnv = true, input = '', timeout = 600000,
+  maxBytes = 4000000, allowNonzero = false,
+} = {}) {
+  return new Promise((resolve, reject) => {
+    const group = process.platform !== 'win32';
+    const child = spawn(bin, args, {
+      cwd, env: inheritEnv ? { ...process.env, ...env } : env,
+      detached: group, stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const stdout = [], stderr = [];
+    let bytes = 0, failure, escalation;
+    function signal(name) {
+      if (!child.pid) return;
+      try {
+        if (group) process.kill(-child.pid, name);
+        else child.kill(name);
+      } catch (error) {
+        if (error.code !== 'ESRCH' && !failure) failure = error;
+      }
+    }
+    function stop(error) {
+      if (failure) return;
+      failure = error;
+      signal('SIGTERM');
+      escalation = setTimeout(() => signal('SIGKILL'), 1000);
+    }
+    const deadline = setTimeout(() => stop(new Error('Command timed out')), timeout);
+    function capture(chunks, chunk) {
+      if (failure) return;
+      bytes += chunk.length;
+      if (bytes > maxBytes) stop(new Error('Command exceeded output limit'));
+      else chunks.push(chunk);
+    }
+    function clearTimers() {
+      clearTimeout(deadline);
+      clearTimeout(escalation);
+    }
+    child.stdout.on('data', chunk => capture(stdout, chunk));
+    child.stderr.on('data', chunk => capture(stderr, chunk));
+    child.stdin.on('error', () => {});
+    child.on('error', error => { clearTimers(); reject(error); });
+    child.on('close', code => {
+      clearTimers();
+      if (failure) {
+        if (group) signal('SIGKILL');
+        reject(failure);
+        return;
+      }
+      const out = Buffer.concat(stdout).toString('utf8');
+      const err = Buffer.concat(stderr).toString('utf8');
+      if (code !== 0 && !allowNonzero) reject(new Error(`${bin} failed (${code}): ${err.slice(-2500)}`));
+      else resolve({ out, err, code });
+    });
+    child.stdin.end(input);
+  });
 }
