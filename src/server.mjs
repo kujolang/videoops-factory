@@ -6,41 +6,104 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNS = path.join(ROOT, '.runtime/runs');
 const validId = value => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
+const loopback = new Set(['127.0.0.1', '[::1]', 'localhost']);
+const stateLimit = 1024 * 1024;
+const eventLimit = 8 * 1024 * 1024;
 const types = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.otf': 'font/otf', '.ttf': 'font/ttf', '.json': 'application/json', '.jsonl': 'text/plain; charset=utf-8' };
 
-async function openConfined(root, relative) {
-  const segments = relative.split('/');
-  if (!segments.length || segments.some(s => !s || s === '.' || s === '..' || s.includes('\\') || s.includes('\0'))) throw Object.assign(new Error('Invalid path'), { status: 400 });
-  let current = root;
+async function checkRoot(root) {
   const rootRelative = path.relative(ROOT, root);
   if (rootRelative.startsWith('..') || path.isAbsolute(rootRelative)) throw new Error('Invalid root');
   let ancestor = ROOT;
   for (const segment of rootRelative.split(path.sep).filter(Boolean)) {
     ancestor = path.join(ancestor, segment);
-    const base = await fs.lstat(ancestor);
-    if (base.isSymbolicLink() || !base.isDirectory()) throw Object.assign(new Error('Invalid root'), { status: 404 });
+    const stat = await fs.lstat(ancestor);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+      throw Object.assign(new Error('Invalid root'), { status: 404 });
+    }
   }
-  for (let i = 0; i < segments.length; i++) {
-    current = path.join(current, segments[i]);
-    const stat = await fs.lstat(current);
-    if (stat.isSymbolicLink() || (i < segments.length - 1 ? !stat.isDirectory() : !stat.isFile())) throw Object.assign(new Error('Not a regular file'), { status: 404 });
+}
+
+async function openConfined(root, relative) {
+  const segments = relative.split('/');
+  if (segments.some(part => !part || part === '.' || part === '..' || part.includes('\\') || part.includes('\0'))) {
+    throw Object.assign(new Error('Invalid path'), { status: 400 });
   }
-  const handle = await fs.open(current, constants.O_RDONLY | constants.O_NOFOLLOW);
-  if (!(await handle.stat()).isFile()) { await handle.close(); throw new Error('Not a file'); }
-  return handle;
+  await checkRoot(root);
+  let current = root;
+  let before;
+  for (let index = 0; index < segments.length; index++) {
+    current = path.join(current, segments[index]);
+    before = await fs.lstat(current);
+    const expectedType = index === segments.length - 1 ? before.isFile() : before.isDirectory();
+    if (!expectedType || before.isSymbolicLink()) {
+      throw Object.assign(new Error('Not a regular file'), { status: 404 });
+    }
+  }
+  const handle = await fs.open(current, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.ino !== before.ino || stat.dev !== before.dev) {
+      throw Object.assign(new Error('Artifact changed while opening'), { status: 409 });
+    }
+    return { handle, size: stat.size };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
 }
-async function readFile(root, relative) {
-  const handle = await openConfined(root, relative);
-  try { return await handle.readFile('utf8'); } finally { await handle.close(); }
+
+async function readFile(root, relative, maximum) {
+  const { handle, size } = await openConfined(root, relative);
+  try {
+    if (size > maximum) throw Object.assign(new Error('Artifact exceeds the viewer limit'), { status: 413 });
+    const data = Buffer.allocUnsafe(size);
+    let offset = 0;
+    while (offset < size) {
+      const { bytesRead } = await handle.read(data, offset, size - offset, offset);
+      if (bytesRead === 0) throw Object.assign(new Error('Artifact changed while reading'), { status: 409 });
+      offset += bytesRead;
+    }
+    return data.toString('utf8');
+  } finally {
+    await handle.close();
+  }
 }
+
+async function readState(id) {
+  const state = JSON.parse(await readFile(RUNS, `${id}/state.json`, stateLimit));
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Invalid run state');
+  return { ...state, id };
+}
+
+async function listStates() {
+  let entries;
+  try {
+    await checkRoot(RUNS);
+    entries = await fs.readdir(RUNS, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  const candidates = entries.filter(entry => entry.isDirectory() && validId(entry.name));
+  const states = [];
+  const batchSize = 8;
+  for (let index = 0; index < candidates.length; index += batchSize) {
+    const batch = await Promise.all(candidates.slice(index, index + batchSize).map(
+      entry => readState(entry.name).catch(() => null),
+    ));
+    states.push(...batch.filter(Boolean));
+  }
+  return states.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+}
+
 function json(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
 }
 async function sendFile(req, res, root, relative, trusted = false) {
-  const handle = await openConfined(root, relative);
+  const { handle, size } = await openConfined(root, relative);
   try {
-    const { size } = await handle.stat();
     const headers = { 'Content-Type': types[path.extname(relative).toLowerCase()] || 'text/plain; charset=utf-8', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
     if (!trusted) headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
     let start = 0, end = size - 1, status = 200;
@@ -60,25 +123,30 @@ async function sendFile(req, res, root, relative, trusted = false) {
   } finally { await handle.close(); }
 }
 export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
+  if (host === 'localhost') host = '127.0.0.1';
+  if (host !== '127.0.0.1' && host !== '::1') throw new Error('Viewer must bind to loopback');
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     try {
+      const authority = req.headers.host?.toLowerCase();
+      if (![...loopback].some(local => authority === local || authority === `${local}:${server.address()?.port}`)) {
+        json(res, 421, { error: 'Viewer requires a loopback HTTP host' });
+        return;
+      }
       if (!['GET', 'HEAD'].includes(req.method)) { res.setHeader('Allow', 'GET, HEAD'); json(res, 405, { error: 'Read-only viewer' }); return; }
       const pathname = decodeURIComponent(req.url.split('?')[0]);
       if (pathname === '/') { const html = await fs.readFile(path.join(ROOT, 'web/index.html')); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(req.method === 'HEAD' ? undefined : html); return; }
       if (pathname === '/api/runs') {
-        const entries = await fs.readdir(RUNS, { withFileTypes: true }).catch(e => { if (e.code === 'ENOENT') return []; throw e; });
-        const states = await Promise.all(entries.filter(e => e.isDirectory() && validId(e.name)).map(async e => { try { const state = JSON.parse(await readFile(RUNS, `${e.name}/state.json`)); return { ...state, id: e.name }; } catch { return null; } }));
-        json(res, 200, states.filter(Boolean).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))); return;
+        json(res, 200, await listStates()); return;
       }
       const run = /^\/api\/runs\/([^/]+)$/.exec(pathname);
       if (run && validId(run[1])) {
-        const state = JSON.parse(await readFile(RUNS, `${run[1]}/state.json`));
-        const log = await readFile(RUNS, `${run[1]}/events.jsonl`).catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
+        const state = await readState(run[1]);
+        const log = await readFile(RUNS, `${run[1]}/events.jsonl`, eventLimit).catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
         const events = log.split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
-        json(res, 200, { state: { ...state, id: run[1] }, events }); return;
+        json(res, 200, { state, events }); return;
       }
       const artifact = /^\/artifacts\/([^/]+)\/(.+)$/.exec(pathname);
       if (artifact && validId(artifact[1])) { await sendFile(req, res, RUNS, `${artifact[1]}/${artifact[2]}`); return; }

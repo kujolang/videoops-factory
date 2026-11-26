@@ -79,6 +79,18 @@ test('read-only viewer serves exact artifacts and confines run paths', async t =
       }
       assert.deepEqual(await fs.readFile(path.join(workspace, 'output/draft.mp4')), bytes);
     });
+    await t.test('only loopback HTTP authorities and bounded run JSON are accepted', async () => {
+      assert.equal((await request(port, '/', { headers: { Host: `localhost:${port}` } })).status, 200);
+      assert.equal((await request(port, '/', { headers: { Host: 'fixture.invalid' } })).status, 421);
+      const statePath = path.join(workspace, 'state.json');
+      await fs.writeFile(statePath, JSON.stringify({ ...state, extra: 'x'.repeat(1024 * 1024) }));
+      try {
+        assert.equal((await request(port, `/api/runs/${id}`)).status, 413);
+        const listing = JSON.parse((await request(port, '/api/runs')).body);
+        assert.ok(!listing.some(value => value.id === id));
+      } finally { await fs.writeFile(statePath, JSON.stringify(state)); }
+    });
+
     await t.test('rejects traversal, encoded separators, nulls, symlinks and directories', async () => {
       for (const suffix of ['../state.json', '%2e%2e%2fstate.json', 'output/%2e%2e/state.json', 'output%5c..%5cstate.json', 'output/draft.mp4%00']) {
         const r = await request(port, `/artifacts/${id}/${suffix}`);
