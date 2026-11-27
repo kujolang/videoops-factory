@@ -8,6 +8,8 @@ Follow a Software Factory campaign from brief to review. The 38-second film zoom
 
 ## Production notes
 
+The film and player use [shared brand tokens](tour/film/assets/brand.css) for Departure Mono and the paper, ink, and neutral grays of the [kujolang.ai light theme](https://kujolang.ai/).
+
 The film uses recorded Factory Floor screens and stills from the [landscape](examples/software-factory-launch/draft.mp4) and [portrait](examples/software-factory-social/draft.mp4) candidates. The review screen shows the [first portrait run](examples/software-factory-social-first-attempt/run.json). Both portrait runs await playback review.
 
 The narration is the existing ElevenLabs Siren v4 take from the [narrated demo](MEDIA-PROVENANCE.md). Its transcript appears in the player. Caption timings were set against the reused recording. The original score and transition effects were synthesized locally with [score.py](tour/score.py).
@@ -29,6 +31,6 @@ The Motion easing bundle includes its [MIT license](tour/film/assets/Motion-LICE
 
 ## Verification
 
-The 1080p candidate contains 1,140 frames at 30 fps and six chapters. HyperFrames passed its browser, layout and contrast checks. A browser stall interrupted frame capture. The missing frames were recovered by seeking the compiled HyperFrames composition, then encoded with the original mix. The delivered MP4 passed full decode. Chrome playback, chapter seeking, transcript seeking, and captions passed at desktop and phone viewport widths.
+The 1080p candidate contains 1,140 frames at 30 fps and six chapters. HyperFrames passed its browser, layout and contrast checks. The light-theme render resumed from seven validated segments after a storage interruption. Its audio matches the earlier tour byte for byte. The delivered MP4 passed full decode. Chrome playback, chapter seeking, transcript seeking, and captions passed at desktop and phone viewport widths.
 
-An independent critic inspected 14 frames across all six chapters and key transitions. Full-motion and listening review remain pending. The candidate SHA-256 is `636b83fc573a87633007a54d8b08b15457da2f87245d8018d713537b7dfacbbd`.
+An independent critic inspected 14 frames across all six chapters and key transitions. Full-motion and listening review remain pending. The candidate SHA-256 is `417629f6aa0a0921d76326127b0127248b5a1d076fd3bbe56d1e2125d8452898`.

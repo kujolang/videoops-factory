@@ -1,0 +1,18 @@
+@font-face {
+  font-family: "Departure Mono";
+  src: url("DepartureMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --kujo-paper: #f9f9f9;
+  --kujo-white: #fff;
+  --kujo-ink: #060606;
+  --kujo-gray-100: #eee;
+  --kujo-gray-300: #b8b8b8;
+  --kujo-gray-500: #5d5d5d;
+  --kujo-gray-700: #2b2b2b;
+  --kujo-gray-900: #111;
+  --kujo-mono: "Departure Mono", monospace;
+}
