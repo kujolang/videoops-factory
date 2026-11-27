@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>VideoOps Factory · Interactive walkthrough</title>
+  <link rel="stylesheet" href="watch.css">
+  <script src="watch.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="film/assets/kujo-logo.svg" alt="" width="32" height="32">
+      <p>KUJO / VIDEOOPS FACTORY</p>
+    </header>
+
+    <h1>Follow your video from brief to review.</h1>
+    <div class="watch">
+      <section aria-label="Video">
+        <video controls playsinline preload="metadata" poster="poster.webp"
+          src="videoops-factory-tour.mp4" aria-label="VideoOps Factory walkthrough"></video>
+        <p class="tools"><button id="captions" type="button" aria-pressed="false" disabled>Captions</button>
+          <a href="videoops-factory-tour.mp4" download>Download 1080p</a></p>
+      </section>
+      <nav aria-label="Chapters">
+        <h2>Chapters</h2>
+        <ol id="chapters"></ol>
+      </nav>
+    </div>
+
+    <details id="transcript">
+      <summary>Read the transcript</summary>
+      <ol id="lines"></ol>
+    </details>
+
+    <noscript><p>Enable JavaScript to use chapters and captions.</p></noscript>
+  </main>
+</body>
+</html>
