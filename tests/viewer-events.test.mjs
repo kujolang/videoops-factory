@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-test('viewer retains unchanged event nodes and refreshes on edits or run selection', () => {
+test('viewer retains unchanged event nodes and refreshes on edits or run selection', async () => {
   class Element {
     children = [];
     append(...nodes) { this.children.push(...nodes); }
@@ -54,4 +54,14 @@ test('viewer retains unchanged event nodes and refreshes on edits or run selecti
   assert.notEqual(history.children[0], corrected);
   render({ state, events: [] });
   assert.deepEqual(history.children, []);
+  render({ state: { ...state, title: 'Prior run', stages: [null, { role: 'producer', status: 'completed' }] },
+    events: [null, 'old marker', { message: 'Retained valid event' }] });
+  assert.equal(history.children.length, 1);
+  assert.equal(history.children[0].children[1].children[1].textContent, 'Retained valid event');
+
+  await vm.runInContext("busy=false; fetch=async()=>({ok:true,json:async()=>[]}); poll()", context);
+  assert.equal(elements.get('status').textContent, 'NO RUN SELECTED');
+  assert.equal(elements.get('title').textContent, 'No production run selected.');
+  assert.deepEqual(history.children, []);
+  assert.deepEqual(elements.get('links').children, []);
 });
