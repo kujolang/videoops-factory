@@ -4,14 +4,15 @@
 </style></head><body><header><div class="brand">Kujo / VideoOps Factory</div><span id="connection" class="muted" role="status">Connecting…</span></header><div class="shell"><aside><div class="eyebrow">Production runs</div><div id="runs"></div></aside><main><div class="eyebrow">Factory floor · read only</div><h1 id="title">Every handoff. Every frame.</h1><div class="summary"><span class="badge" id="status">NO RUN SELECTED</span><span class="duration" id="duration">—</span><span class="muted" id="format"></span></div><div id="notice"></div><div class="roles" id="roles"></div><div class="columns"><section class="panel"><div class="panel-head"><h2>Candidate video</h2><span class="eyebrow">Actual artifact</span></div><div class="preview" id="preview"><div class="empty">Run a brief to see its rendered candidate here.</div></div><div id="links" class="artifact-links"></div></section><section class="panel"><div class="panel-head"><h2>Event timeline</h2><span class="eyebrow" id="count">0 events</span></div><div class="events" id="events"></div></section></div><div id="error"></div><details class="details"><summary>What this floor shows</summary><p>These are saved run states and events, refreshed every two seconds. The duration comes from the run receipt; an active run shows elapsed wall time since its recorded start. Missing timings stay unknown.</p><p>The role cards describe responsibilities. Model-written plans and critiques are distinct from asset checks and the deterministic renderer. A role card is not evidence of a separate live model call; inspect the event messages and saved artifacts for what actually ran. Media generation may be skipped when existing assets meet the brief.</p><p>Rendering and technical checks do not establish perceptual approval. REVIEW_INCOMPLETE means required review evidence is missing. Review must refer to the exact current candidate file. This viewer cannot approve, publish, or change a run.</p></details><footer>Local evidence viewer / kujolang.ai</footer></main></div><script>
 const $=id=>document.getElementById(id);
 const roles=[['producer','Producer'],['creative-director','Creative Director'],['asset-scout','Asset Scout'],['media-generator','Media Generator'],['editor','Editor'],['critic','Critic']];
-let selected=null,lastVideo=null,busy=false,lastEventView=null;
+let selected=null,lastVideo=null,busy=false,lastEventView=null,lastDetail=null,lastRunList=null;
 const text=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=String(value??'');if(cls)n.className=cls;return n};
 function duration(ms){if(!Number.isFinite(ms)||ms<0)return '—';const s=Math.floor(ms/1000);return s<60?`${s}s`:`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`}
 function canonical(role){return String(role||'').toLowerCase().replace(/^videoops-/, '').replace(/^video-/, '').replace('hyperframes-editor','editor').replace('video-critic','critic')}
 function renderRoles(state){$('roles').replaceChildren(...roles.map(([key,label],i)=>{const stage=[...(state?.stages||[])].reverse().find(s=>canonical(s.role)===key);const active=canonical(state?.stage)===key;const box=text('div','','role'+(active?' active':''));box.append(text('span',`0${i+1}`,'number'),text('strong',label),text('span',stage?.status||(active?'active':'not recorded'),'state'));if(Number.isFinite(stage?.elapsedMs))box.append(text('span',duration(stage.elapsedMs),'state'));return box}))}
 function link(label,url){const a=text('a',label);a.href=url;a.target='_blank';a.rel='noopener';return a}
 function artifact(id,p){if(typeof p!=='string'||p.split('/').some(x=>!x||x==='.'||x==='..'||x.includes('\\')))return null;return '/artifacts/'+encodeURIComponent(id)+'/'+p.split('/').map(encodeURIComponent).join('/')}
-function render({state,events}){$('title').textContent=state.title||state.id;$('status').textContent=state.status||'UNKNOWN';let elapsed=state.elapsedMs;const terminal=Boolean(state.finishedAt)||['BLOCKED','FAILED','COMPLETED','APPROVED','REVIEW_INCOMPLETE'].includes(String(state.status).toUpperCase());if(!terminal&&state.startedAt)elapsed=Date.now()-Date.parse(state.startedAt);$('duration').textContent=duration(elapsed);const b=state.brief;$('format').textContent=b&&typeof b==='object'&&b.width?`${b.width} × ${b.height} / ${b.duration}s / ${b.audio||'audio unspecified'}`:'';renderRoles(state);$('notice').replaceChildren();if(String(state.status).toUpperCase()==='REVIEW_INCOMPLETE')$('notice').append(text('div','Candidate rendered. Required review is incomplete; this is not an approved final.','notice'));$('error').textContent=state.error?`Run error: ${typeof state.error==='string'?state.error:JSON.stringify(state.error)}`:'';const video=artifact(state.id,state.output);if(video!==lastVideo){lastVideo=video;$('preview').replaceChildren();if(video){const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=video;v.setAttribute('playsinline','');$('preview').append(v)}else $('preview').append(text('div','No rendered candidate recorded for this run.','empty'))}$('links').replaceChildren(link('Run state',artifact(state.id,'state.json')),link('Events',artifact(state.id,'events.jsonl')));if((state.stages||[]).some(s=>s.role==='creative-director'&&s.status==='completed'))$('links').append(link('Production plan',artifact(state.id,'planning/plan.json')));for(const stage of state.stages||[]){if(stage.status==='completed'&&/^[a-z0-9-]+$/.test(stage.role))$('links').append(link(stage.role+' handoff',artifact(state.id,'planning/'+stage.role+'-handoff.json')))}if(video)$('links').append(link('Open candidate',video));renderEvents(state.id,events)}
+function updateDuration(state){let elapsed=state.elapsedMs;const terminal=Boolean(state.finishedAt)||['BLOCKED','FAILED','COMPLETED','APPROVED','REVIEW_INCOMPLETE'].includes(String(state.status).toUpperCase());if(!terminal&&state.startedAt)elapsed=Date.now()-Date.parse(state.startedAt);$('duration').textContent=duration(elapsed);}
+function render({state,events}){$('title').textContent=state.title||state.id;$('status').textContent=state.status||'UNKNOWN';updateDuration(state);const b=state.brief;$('format').textContent=b&&typeof b==='object'&&b.width?`${b.width} × ${b.height} / ${b.duration}s / ${b.audio||'audio unspecified'}`:'';renderRoles(state);$('notice').replaceChildren();if(String(state.status).toUpperCase()==='REVIEW_INCOMPLETE')$('notice').append(text('div','Candidate rendered. Required review is incomplete; this is not an approved final.','notice'));$('error').textContent=state.error?`Run error: ${typeof state.error==='string'?state.error:JSON.stringify(state.error)}`:'';const video=artifact(state.id,state.output);if(video!==lastVideo){lastVideo=video;$('preview').replaceChildren();if(video){const v=document.createElement('video');v.controls=true;v.preload='metadata';v.src=video;v.setAttribute('playsinline','');$('preview').append(v)}else $('preview').append(text('div','No rendered candidate recorded for this run.','empty'))}$('links').replaceChildren(link('Run state',artifact(state.id,'state.json')),link('Events',artifact(state.id,'events.jsonl')));if((state.stages||[]).some(s=>s.role==='creative-director'&&s.status==='completed'))$('links').append(link('Production plan',artifact(state.id,'planning/plan.json')));for(const stage of state.stages||[]){if(stage.status==='completed'&&/^[a-z0-9-]+$/.test(stage.role))$('links').append(link(stage.role+' handoff',artifact(state.id,'planning/'+stage.role+'-handoff.json')))}if(video)$('links').append(link('Open candidate',video));renderEvents(state.id,events)}
 function renderEvents(id,events){
   const signature=JSON.stringify([id,events]);
   if(signature===lastEventView)return;
@@ -28,6 +29,50 @@ function renderEvents(id,events){
   $('events').replaceChildren(rows);
   lastEventView=signature;
 }
-async function poll(){if(busy)return;busy=true;try{const r=await fetch('/api/runs');if(!r.ok)throw Error('Run list unavailable');const runs=await r.json();if(!selected||!runs.some(x=>x.id===selected))selected=runs[0]?.id||null;$('runs').replaceChildren(...runs.map(s=>{const b=text('button','','run'+(s.id===selected?' active':''));b.append(text('span',s.title||s.id),text('small',s.status||'unknown'));b.onclick=()=>{selected=s.id;poll()};return b}));if(!runs.length)$('runs').append(text('p','No runs yet.','muted'));if(selected){const detail=await fetch('/api/runs/'+encodeURIComponent(selected));if(!detail.ok)throw Error('Run evidence unavailable');render(await detail.json())}$('connection').textContent='LIVE / '+new Date().toLocaleTimeString([],{hour12:false})}catch(e){$('connection').textContent='DISCONNECTED / '+e.message}finally{busy=false}}
+function renderRuns(runs){
+  const rows=runs.map(run=>[run.id,run.title||run.id,run.status||'unknown']);
+  const signature=JSON.stringify([selected,rows]);
+  if(signature===lastRunList)return;
+  const fragment=document.createDocumentFragment();
+  for(const [id,title,status] of rows){
+    const button=text('button','','run'+(id===selected?' active':''));
+    button.append(text('span',title),text('small',status));
+    button.onclick=()=>{selected=id;poll()};
+    fragment.append(button);
+  }
+  if(!rows.length)fragment.append(text('p','No runs yet.','muted'));
+  $('runs').replaceChildren(fragment);
+  lastRunList=signature;
+}
+async function poll(){
+  if(busy)return;
+  busy=true;
+  try{
+    const response=await fetch('/api/runs');
+    if(!response.ok)throw Error('Run list unavailable');
+    const runs=await response.json();
+    if(!selected||!runs.some(x=>x.id===selected))selected=runs[0]?.id||null;
+    renderRuns(runs);
+    const id=selected;
+    if(lastDetail?.id!==id)lastDetail=null;
+    if(id){
+      const headers=lastDetail?.tag?{'If-None-Match':lastDetail.tag}:{};
+      const detail=await fetch('/api/runs/'+encodeURIComponent(id),{headers});
+      if(detail.status===304&&lastDetail){
+        if(id===selected)updateDuration(lastDetail.state);
+      }else{
+        if(!detail.ok)throw Error('Run evidence unavailable');
+        const body=await detail.json();
+        if(id===selected){
+          render(body);
+          lastDetail={id,tag:detail.headers.get('ETag'),state:body.state};
+        }
+      }
+    }
+    $('connection').textContent='LIVE / '+new Date().toLocaleTimeString([],{hour12:false});
+  }catch(error){
+    $('connection').textContent='DISCONNECTED / '+error.message;
+  }finally{busy=false}
+}
 renderRoles();poll();setInterval(poll,2000);
 </script></body></html>

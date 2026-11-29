@@ -25,6 +25,15 @@ test('viewer retains unchanged event nodes and refreshes on edits or run selecti
   const html = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   vm.runInContext(html.match(/<script>([\s\S]+)<\/script>/)[1], context);
 
+  const renderRuns = vm.runInContext('renderRuns', context);
+  renderRuns([{ id: 'run-a', status: 'RUNNING' }]);
+  const originalRun = elements.get('runs').children[0];
+  renderRuns([{ id: 'run-a', status: 'RUNNING', elapsedMs: 2000 }]);
+  assert.equal(elements.get('runs').children[0], originalRun);
+  vm.runInContext("selected = 'run-a'", context);
+  renderRuns([{ id: 'run-a', status: 'RUNNING' }]);
+  assert.match(elements.get('runs').children[0].className, /active/);
+
   const render = vm.runInContext('render', context);
   const state = { id: 'run-a', status: 'RUNNING' };
   const events = [{ message: 'First event' }, { message: 'Latest event' }];

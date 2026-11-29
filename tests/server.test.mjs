@@ -53,6 +53,33 @@ test('read-only viewer serves exact artifacts and confines run paths', async t =
       assert.equal(full.headers['x-content-type-options'], 'nosniff');
       assert.match(full.headers['content-security-policy'], /sandbox/);
     });
+    await t.test('conditional detail polls detect same-size edits and keep the response private', async () => {
+      const url = `/api/runs/${id}`;
+      const first = await request(port, url);
+      const tag = first.headers.etag;
+      assert.match(tag, /^"[a-f0-9]{64}"$/);
+      assert.equal(first.headers['cache-control'], 'no-store');
+      for (const method of ['GET', 'HEAD']) {
+        const cached = await request(port, url, { method, headers: { 'If-None-Match': `"other,tag", W/${tag}` } });
+        assert.equal(cached.status, 304);
+        assert.equal(cached.headers.etag, tag);
+        assert.equal(cached.headers['cache-control'], 'no-store');
+        assert.equal(cached.body.length, 0);
+      }
+      const log = path.join(workspace, 'events.jsonl');
+      const old = await fs.stat(log);
+      try {
+        await fs.writeFile(log, JSON.stringify({ ...event, message: 'Review withheld' }) + '\n');
+        await fs.utimes(log, old.atime, old.mtime);
+        assert.equal((await fs.stat(log)).size, old.size);
+        const changed = await request(port, url, { headers: { 'If-None-Match': tag } });
+        assert.equal(changed.status, 200);
+        assert.notEqual(changed.headers.etag, tag);
+        assert.equal(JSON.parse(changed.body).events[0].message, 'Review withheld');
+      } finally {
+        await fs.writeFile(log, JSON.stringify(event) + '\n');
+      }
+    });
     await t.test('byte ranges support seeking, suffixes and open ends', async () => {
       for (const [range, start, end] of [['bytes=2-5', 2, 5], ['bytes=-4', 12, 15], ['bytes=13-', 13, 15], ['bytes=12-999', 12, 15]]) {
         const r = await request(port, artifact, { headers: { Range: range } });

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { promises as fs, constants } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,16 +65,20 @@ async function readFile(root, relative, maximum) {
       if (bytesRead === 0) throw Object.assign(new Error('Artifact changed while reading'), { status: 409 });
       offset += bytesRead;
     }
-    return data.toString('utf8');
+    return data;
   } finally {
     await handle.close();
   }
 }
 
-async function readState(id) {
-  const state = JSON.parse(await readFile(RUNS, `${id}/state.json`, stateLimit));
+function parseState(raw, id) {
+  const state = JSON.parse(raw.toString('utf8'));
   if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Invalid run state');
   return { ...state, id };
+}
+
+async function readState(id) {
+  return parseState(await readFile(RUNS, `${id}/state.json`, stateLimit), id);
 }
 
 async function listStates() {
@@ -97,8 +102,8 @@ async function listStates() {
   return states.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
 }
 
-function json(res, status, value) {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+function json(res, status, value, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
   res.end(JSON.stringify(value));
 }
 async function sendFile(req, res, root, relative, trusted = false) {
@@ -143,10 +148,29 @@ export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
       }
       const run = /^\/api\/runs\/([^/]+)$/.exec(pathname);
       if (run && validId(run[1])) {
-        const state = await readState(run[1]);
-        const log = await readFile(RUNS, `${run[1]}/events.jsonl`, eventLimit).catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
-        const events = log.split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
-        json(res, 200, { state, events }); return;
+        const id = run[1];
+        const rawState = await readFile(RUNS, `${id}/state.json`, stateLimit);
+        const state = parseState(rawState, id);
+        const log = await readFile(RUNS, `${id}/events.jsonl`, eventLimit).catch(error => {
+          if (error.code === 'ENOENT') return Buffer.alloc(0);
+          throw error;
+        });
+        const revision = createHash('sha256').update(`videoops-detail-v1\0${id}\0${rawState.length}\0`)
+          .update(rawState).update(log).digest('hex');
+        const tag = `"${revision}"`;
+        const condition = req.headers['if-none-match']?.trim();
+        // Parse quoted tags together so commas inside opaque values are data.
+        const tags = condition?.match(/(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"/g) || [];
+        if (condition === '*' || tags.some(value => value.replace(/^W\//, '') === tag)) {
+          res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-store' });
+          res.end();
+          return;
+        }
+        const events = log.toString('utf8').split('\n').filter(Boolean).flatMap(line => {
+          try { return [JSON.parse(line)]; } catch { return []; }
+        });
+        json(res, 200, { state, events }, { ETag: tag });
+        return;
       }
       const artifact = /^\/artifacts\/([^/]+)\/(.+)$/.exec(pathname);
       if (artifact && validId(artifact[1])) { await sendFile(req, res, RUNS, `${artifact[1]}/${artifact[2]}`); return; }
