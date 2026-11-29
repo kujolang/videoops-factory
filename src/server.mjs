@@ -81,7 +81,7 @@ async function readState(id) {
   return parseState(await readFile(RUNS, `${id}/state.json`, stateLimit), id);
 }
 
-async function listStates() {
+async function listStates({ summary = false } = {}) {
   let entries;
   try {
     await checkRoot(RUNS);
@@ -95,7 +95,21 @@ async function listStates() {
   const batchSize = 8;
   for (let index = 0; index < candidates.length; index += batchSize) {
     const batch = await Promise.all(candidates.slice(index, index + batchSize).map(
-      entry => readState(entry.name).catch(() => null),
+      async entry => {
+        try {
+          const state = await readState(entry.name);
+          if (!summary) return state;
+          const { id, title, status, startedAt } = state;
+          return {
+            id,
+            title: typeof title === 'string' ? title : '',
+            status: typeof status === 'string' ? status : '',
+            startedAt: typeof startedAt === 'string' ? startedAt : '',
+          };
+        } catch {
+          return null;
+        }
+      },
     ));
     states.push(...batch.filter(Boolean));
   }
@@ -141,10 +155,13 @@ export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
         return;
       }
       if (!['GET', 'HEAD'].includes(req.method)) { res.setHeader('Allow', 'GET, HEAD'); json(res, 405, { error: 'Read-only viewer' }); return; }
-      const pathname = decodeURIComponent(req.url.split('?')[0]);
+      const queryStart = req.url.indexOf('?');
+      const pathname = decodeURIComponent(queryStart === -1 ? req.url : req.url.slice(0, queryStart));
       if (pathname === '/') { const html = await fs.readFile(path.join(ROOT, 'web/index.html')); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(req.method === 'HEAD' ? undefined : html); return; }
       if (pathname === '/api/runs') {
-        json(res, 200, await listStates()); return;
+        const query = new URLSearchParams(queryStart === -1 ? '' : req.url.slice(queryStart + 1));
+        json(res, 200, await listStates({ summary: query.get('view') === 'summary' }));
+        return;
       }
       const run = /^\/api\/runs\/([^/]+)$/.exec(pathname);
       if (run && validId(run[1])) {

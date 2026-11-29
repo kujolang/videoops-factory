@@ -53,6 +53,17 @@ test('read-only viewer serves exact artifacts and confines run paths', async t =
       assert.equal(full.headers['x-content-type-options'], 'nosniff');
       assert.match(full.headers['content-security-policy'], /sandbox/);
     });
+    await t.test('summary list returns only run-selector fields with the same run identities', async () => {
+      const full = await request(port, '/api/runs');
+      const summary = await request(port, '/api/runs?view=summary');
+      assert.equal(summary.status, 200);
+      assert.equal(summary.headers['cache-control'], 'no-store');
+      const fullRun = JSON.parse(full.body).find(row => row.id === id);
+      assert.equal(fullRun.output, state.output);
+      assert.deepEqual(JSON.parse(summary.body).find(row => row.id === id), {
+        id, title: state.title, status: state.status, startedAt: state.startedAt,
+      });
+    });
     await t.test('conditional detail polls detect same-size edits and keep the response private', async () => {
       const url = `/api/runs/${id}`;
       const first = await request(port, url);
