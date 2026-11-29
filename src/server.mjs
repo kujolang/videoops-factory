@@ -10,6 +10,7 @@ const validId = value => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
 const loopback = new Set(['127.0.0.1', '[::1]', 'localhost']);
 const stateLimit = 1024 * 1024;
 const eventLimit = 8 * 1024 * 1024;
+const summaryCacheLimit = 512;
 const types = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.otf': 'font/otf', '.ttf': 'font/ttf', '.json': 'application/json', '.jsonl': 'text/plain; charset=utf-8' };
 
 async function checkRoot(root) {
@@ -25,7 +26,7 @@ async function checkRoot(root) {
   }
 }
 
-async function openConfined(root, relative) {
+async function openConfined(root, relative, { includeStamp = false } = {}) {
   const segments = relative.split('/');
   if (segments.some(part => !part || part === '.' || part === '..' || part.includes('\\') || part.includes('\0'))) {
     throw Object.assign(new Error('Invalid path'), { status: 400 });
@@ -35,37 +36,42 @@ async function openConfined(root, relative) {
   let before;
   for (let index = 0; index < segments.length; index++) {
     current = path.join(current, segments[index]);
-    before = await fs.lstat(current);
-    const expectedType = index === segments.length - 1 ? before.isFile() : before.isDirectory();
+    const final = index === segments.length - 1;
+    before = await fs.lstat(current, { bigint: includeStamp && final });
+    const expectedType = final ? before.isFile() : before.isDirectory();
     if (!expectedType || before.isSymbolicLink()) {
       throw Object.assign(new Error('Not a regular file'), { status: 404 });
     }
   }
   const handle = await fs.open(current, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
-    const stat = await handle.stat();
+    const stat = await handle.stat({ bigint: includeStamp });
     if (!stat.isFile() || stat.ino !== before.ino || stat.dev !== before.dev) {
       throw Object.assign(new Error('Artifact changed while opening'), { status: 409 });
     }
-    return { handle, size: stat.size };
+    return { handle, size: Number(stat.size), stat };
   } catch (error) {
     await handle.close();
     throw error;
   }
 }
 
+async function readOpened(handle, size, maximum) {
+  if (size > maximum) throw Object.assign(new Error('Artifact exceeds the viewer limit'), { status: 413 });
+  const data = Buffer.allocUnsafe(size);
+  let offset = 0;
+  while (offset < size) {
+    const { bytesRead } = await handle.read(data, offset, size - offset, offset);
+    if (bytesRead === 0) throw Object.assign(new Error('Artifact changed while reading'), { status: 409 });
+    offset += bytesRead;
+  }
+  return data;
+}
+
 async function readFile(root, relative, maximum) {
   const { handle, size } = await openConfined(root, relative);
   try {
-    if (size > maximum) throw Object.assign(new Error('Artifact exceeds the viewer limit'), { status: 413 });
-    const data = Buffer.allocUnsafe(size);
-    let offset = 0;
-    while (offset < size) {
-      const { bytesRead } = await handle.read(data, offset, size - offset, offset);
-      if (bytesRead === 0) throw Object.assign(new Error('Artifact changed while reading'), { status: 409 });
-      offset += bytesRead;
-    }
-    return data;
+    return await readOpened(handle, size, maximum);
   } finally {
     await handle.close();
   }
@@ -81,7 +87,36 @@ async function readState(id) {
   return parseState(await readFile(RUNS, `${id}/state.json`, stateLimit), id);
 }
 
-async function listStates({ summary = false } = {}) {
+const fileStamp = stat => `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+
+async function readSummary(id, cache) {
+  const { handle, size, stat } = await openConfined(RUNS, `${id}/state.json`, { includeStamp: true });
+  try {
+    const stamp = fileStamp(stat);
+    const cached = cache.get(id);
+    if (cached?.stamp === stamp) return cached.summary;
+    cache.delete(id);
+    const state = parseState(await readOpened(handle, size, stateLimit), id);
+    if (fileStamp(await handle.stat({ bigint: true })) !== stamp) {
+      throw Object.assign(new Error('Run state changed while reading'), { status: 409 });
+    }
+    const summary = {
+      id,
+      title: typeof state.title === 'string' ? state.title : '',
+      status: typeof state.status === 'string' ? state.status : '',
+      startedAt: typeof state.startedAt === 'string' ? state.startedAt : '',
+    };
+    if (summary.title.length + summary.status.length + summary.startedAt.length <= 1024) {
+      if (cache.size === summaryCacheLimit) cache.delete(cache.keys().next().value);
+      cache.set(id, { stamp, summary });
+    }
+    return summary;
+  } finally {
+    await handle.close();
+  }
+}
+
+async function listStates(summaryCache) {
   let entries;
   try {
     await checkRoot(RUNS);
@@ -95,21 +130,8 @@ async function listStates({ summary = false } = {}) {
   const batchSize = 8;
   for (let index = 0; index < candidates.length; index += batchSize) {
     const batch = await Promise.all(candidates.slice(index, index + batchSize).map(
-      async entry => {
-        try {
-          const state = await readState(entry.name);
-          if (!summary) return state;
-          const { id, title, status, startedAt } = state;
-          return {
-            id,
-            title: typeof title === 'string' ? title : '',
-            status: typeof status === 'string' ? status : '',
-            startedAt: typeof startedAt === 'string' ? startedAt : '',
-          };
-        } catch {
-          return null;
-        }
-      },
+      entry => (summaryCache ? readSummary(entry.name, summaryCache) : readState(entry.name))
+        .catch(() => null),
     ));
     states.push(...batch.filter(Boolean));
   }
@@ -144,6 +166,7 @@ async function sendFile(req, res, root, relative, trusted = false) {
 export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
   if (host === 'localhost') host = '127.0.0.1';
   if (host !== '127.0.0.1' && host !== '::1') throw new Error('Viewer must bind to loopback');
+  const summaryCache = new Map();
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -160,7 +183,7 @@ export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
       if (pathname === '/') { const html = await fs.readFile(path.join(ROOT, 'web/index.html')); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(req.method === 'HEAD' ? undefined : html); return; }
       if (pathname === '/api/runs') {
         const query = new URLSearchParams(queryStart === -1 ? '' : req.url.slice(queryStart + 1));
-        json(res, 200, await listStates({ summary: query.get('view') === 'summary' }));
+        json(res, 200, await listStates(query.get('view') === 'summary' ? summaryCache : null));
         return;
       }
       const run = /^\/api\/runs\/([^/]+)$/.exec(pathname);

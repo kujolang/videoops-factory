@@ -64,6 +64,29 @@ test('read-only viewer serves exact artifacts and confines run paths', async t =
         id, title: state.title, status: state.status, startedAt: state.startedAt,
       });
     });
+    await t.test('summary refreshes on an in-place edit, replacement and invalid state', async () => {
+      const route = '/api/runs?view=summary';
+      const statePath = path.join(workspace, 'state.json');
+      const row = async () => JSON.parse((await request(port, route)).body).find(run => run.id === id);
+      const initial = await row();
+      const before = await fs.stat(statePath);
+      const changed = { ...state, title: state.title.replace('untrusted', 'corrected') };
+      assert.equal(JSON.stringify(changed).length, JSON.stringify(state).length);
+      try {
+        await fs.writeFile(statePath, JSON.stringify(changed));
+        await fs.utimes(statePath, before.atime, before.mtime);
+        assert.equal((await row()).title, changed.title);
+        const replacement = statePath + '.replacement';
+        await fs.writeFile(replacement, JSON.stringify(state));
+        await fs.utimes(replacement, before.atime, before.mtime);
+        await fs.rename(replacement, statePath);
+        assert.deepEqual(await row(), initial);
+        await fs.writeFile(statePath, 'invalid');
+        assert.equal(await row(), undefined);
+      } finally {
+        await fs.writeFile(statePath, JSON.stringify(state));
+      }
+    });
     await t.test('conditional detail polls detect same-size edits and keep the response private', async () => {
       const url = `/api/runs/${id}`;
       const first = await request(port, url);
