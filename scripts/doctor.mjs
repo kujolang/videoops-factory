@@ -59,7 +59,7 @@ check(
     const v = run(require("@kujolang/kujo-runtime").resolveKujoBinary(), [
       "--version",
     ]);
-    if (v !== "kujo 1.9.0") throw Error("Expected kujo 1.9.0");
+    if (v !== "kujo 1.11.0") throw Error("Expected kujo 1.11.0");
     return v;
   },
   "Run npm ci with optional platform packages enabled.",

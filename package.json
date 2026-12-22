@@ -14,7 +14,7 @@
     "login": "node scripts/login.mjs"
   },
   "dependencies": {
-    "@kujolang/kujo-runtime": "1.9.0",
+    "@kujolang/kujo-runtime": "1.11.0",
     "@openai/codex": "0.144.4",
     "gsap": "3.14.2",
     "hyperframes": "0.9.40"
