@@ -7,7 +7,7 @@ import {propose} from './agent.mjs';
 import {validateBrief,validatePlan,containedFile,judgmentSchema,planSchema} from './contracts.mjs';
 import {renderProject} from './render.mjs';
 const save=async(p,v)=>{await fs.writeFile(p+'.tmp',JSON.stringify(v,null,2)+'\n');await fs.rename(p+'.tmp',p)};
-export async function runFactory(briefPath){
+export async function runFactory(briefPath,authoredPlan){
  const brief=validateBrief(JSON.parse(await readText(briefPath,1024*1024)));
  const id=brief.id+'-'+new Date().toISOString().replace(/[:.]/g,'-');
  for (const directory of [path.dirname(runsRoot),runsRoot]) {
@@ -20,7 +20,7 @@ export async function runFactory(briefPath){
  const stateFile=path.join(workspace,'state.json');await save(stateFile,state);
  const event=async(role,status,message)=>{await fs.appendFile(path.join(workspace,'events.jsonl'),JSON.stringify({at:new Date().toISOString(),role,status,message})+'\n');state.elapsedMs=Date.now()-started;await save(stateFile,state);console.log(`${role}: ${message}`)};
  async function stage(role,status,fn,next){
-  state.stage=role;state.status=status;const entry={role,status:'running',startedAt:new Date().toISOString()};state.stages.push(entry);await event(role,'started',status);
+  state.stage=role;state.status=status;const entry={role,mode:authoredPlan?'operator-replay':'production',status:'running',startedAt:new Date().toISOString()};state.stages.push(entry);await event(role,'started',status);
   const value=await fn();entry.status='completed';entry.finishedAt=new Date().toISOString();entry.elapsedMs=Date.parse(entry.finishedAt)-Date.parse(entry.startedAt);
   await save(path.join(workspace,'planning',`${role}-handoff.json`),{schema:'kujo.handoff/v1',assignment:brief.id,currentOwner:role,nextOwner:next,goal:brief.title,scope:'Local registered-media composition',artifacts:[`planning/${role}.json`],evidence:[`planning/${role}.json`],decisions:[value?.reason||'Validated stage output'],unresolvedQuestions:[],allowedNextActions:[next],stopCondition:'Required artifact or review capability missing'});
   await event(role,'completed',`${role} completed in ${(entry.elapsedMs/1000).toFixed(1)}s`);return value;
@@ -30,9 +30,21 @@ export async function runFactory(briefPath){
   await command(path.join(deps,'kujo-workflows/videoops-production/bin/run'),['--workspace',workspace,'--request',path.join(workspace,'request.md'),'--agents-root',path.join(deps,'kujo-agents'),'--run-id',id],{cwd:path.join(deps,'kujo-workflows/videoops-production'),env:{KUJO_BIN:kujoBinary()}});
   await save(path.join(workspace,'intake/brief.json'),brief);
   const context=JSON.stringify(brief);
-  const judge=async(role,task)=>{const r=await propose(role,task,judgmentSchema,workspace);if(r.decision!=='ACCEPT')throw Error(`${role} blocked: ${r.reason}`);return r};
+  const judge=async(role,task)=>{
+   if(authoredPlan){
+    const receipt={mode:'operator-replay',reason:'Authored plan supplied. No model or perceptual review performed.'};
+    await save(path.join(workspace,'planning',role+'.json'),receipt);
+    return receipt;
+   }
+   const r=await propose(role,task,judgmentSchema,workspace);if(r.decision!=='ACCEPT')throw Error(`${role} blocked: ${r.reason}`);return r};
   await stage('producer','PLANNING',()=>judge('producer',`Check this brief fits our bounded silent, 3–60second screenshot-led launch video. It is a local review candidate, never automatic publication. Decide ACCEPT or BLOCK. Facts are supplied source assertions, not independent web verification. ${context}`),'creative-director');
-  const plan=await stage('creative-director','PLANNING',async()=>validatePlan(await propose('creative-director',`Create the full plan for this brief. Exactly match dimensions, fps, duration. Three to five contiguous scenes. assetId empty string for text-only hook; choose only brief asset IDs for evidence. Final bumper theme paper, assetId kujo-logo. Copy brief.cta exactly. All other themes ink or paper. Maximum headline/body180 chars each. Evidence asset scenes fill screen, so put no critical text in their headline/body. No captions or persistent labels. Return plan only. ${context}`,planSchema,workspace),brief),'asset-scout');
+  const plan=await stage('creative-director','PLANNING',async()=>{
+    if(authoredPlan){
+     const supplied=validatePlan(JSON.parse(await readText(authoredPlan,1024*1024)),brief);
+     await save(path.join(workspace,'planning/creative-director.json'),supplied);
+     return supplied;
+    }
+    return validatePlan(await propose('creative-director',`Create the full plan for this brief. Exactly match dimensions, fps, duration. Three to five contiguous scenes. assetId empty string for text-only hook; choose only brief asset IDs for evidence. Final bumper theme paper, assetId kujo-logo. Copy brief.cta exactly. All other themes ink or paper. Maximum headline/body180 chars each. Evidence asset scenes fill screen, so put no critical text in their headline/body. No captions or persistent labels. Return plan only. ${context}`,planSchema,workspace),brief)},'asset-scout');
   await save(path.join(workspace,'planning/plan.json'),plan);
   const catalog=JSON.parse(await readText(path.join(root,'assets/catalog.json'),1024*1024));
   const assets=[];

@@ -13,6 +13,7 @@ import { containedFile } from "../src/contracts.mjs";
 const [action, ...args] = process.argv.slice(2);
 const [a, b, c] = args;
 async function main() {
+  if(action==="replay"&&args.length===2)return runFactory(a,b);
   if (action === "catalog") return catalog();
   if (action === "serve" && !args.length) {
     const { serve } = await import("../src/server.mjs");
