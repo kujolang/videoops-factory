@@ -118,3 +118,65 @@ test("standalone integrity accepts failure evidence and refuses substitutions", 
   await fs.writeFile(path.join(dir, "request.md"), "First line\nSecond line");
   assert.equal((await intake(dir)).brief.scenes.length, 2);
 });
+
+test("legacy intake preserves requirements and converges on the original 360 frames", async (t) => {
+  const { legacyTimeline } = await import("../src/plan.mjs");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "vops-intake-"));
+  t.after(() => fs.rm(dir, { force: true, recursive: true }));
+  for (const type of ["launch", "social"]) {
+    const input = await load("examples/" + type + "-brief.json");
+    const plan = await load("examples/" + type + "-plan.json");
+    await fs.writeFile(path.join(dir, "brief.json"), JSON.stringify(input));
+    await fs.writeFile(
+      path.join(dir, "original-request.md"),
+      input.request + "\n",
+    );
+    const { brief } = await intake(dir);
+    assert.deepEqual(brief, input);
+    const normalized = legacyTimeline(brief, plan);
+    assert.equal(normalized.scenes.at(-1).end, 360);
+    assert.equal(normalized.frames, 360);
+    assert.throws(() => legacyTimeline(brief, { ...plan, cta: "Different" }));
+    await fs.writeFile(
+      path.join(dir, "original-request.md"),
+      "Conflicting requirements",
+    );
+    await assert.rejects(intake(dir), /conflicting/);
+  }
+});
+
+test("media dispatch and reconciliation need independent local authorization", async () => {
+  const { mediaOperation } = await import("../src/media.mjs");
+  for (const action of ["generate", "authorize", "revoke", "reconcile"]) {
+    await assert.rejects(
+      mediaOperation(["studio", action, "request.json"]),
+      /authorization/,
+    );
+  }
+  await assert.rejects(mediaOperation(["../runs", "doctor"]), /project/);
+});
+
+test("media subprocess receives no inherited provider secrets and expired assets fail before staging", async () => {
+  const { media } = await import("../src/quality.mjs");
+  const asset = {
+    id: "take",
+    kind: "video",
+    source: "Original camera",
+    rights: "QA",
+    expires: "2020-01-01T00:00:00Z",
+    file: "take.mp4",
+    sha256: "0".repeat(64),
+  };
+  await assert.rejects(normalize({ ...b, assets: [asset] }), /rights/);
+  const key = "VIDEOOPS_FIXTURE_NOT_A_CREDENTIAL";
+  process.env[key] = "TEST_MARKER";
+  try {
+    const { out } = await media(process.execPath, [
+      "-e",
+      'console.log(process.env.VIDEOOPS_FIXTURE_NOT_A_CREDENTIAL??"absent")',
+    ]);
+    assert.equal(out.trim(), "absent");
+  } finally {
+    delete process.env[key];
+  }
+});

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+import { mediaOperation } from "../src/media.mjs";
 import { catalog } from "../src/catalog.mjs";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { runFactory } from "../src/runner.mjs";
-import { load, normalize, requireThat } from "../src/plan.mjs";
+import { load, normalize, legacyTimeline } from "../src/plan.mjs";
 import { production, workspaceFor, canonical } from "../src/production.mjs";
 import { status, cancel, mcp } from "../src/control.mjs";
 import { intake } from "../src/intake.mjs";
@@ -13,7 +14,10 @@ import { containedFile } from "../src/contracts.mjs";
 const [action, ...args] = process.argv.slice(2);
 const [a, b, c] = args;
 async function main() {
-  if(action==="replay"&&args.length===2)return runFactory(a,b);
+  if (action === "media") return mediaOperation(args);
+  if (action === "replay" && args.length === 2) return runFactory(a, b);
+  if (action === "plan" && args.length === 2)
+    return legacyTimeline(await load(a), await load(b));
   if (action === "catalog") return catalog();
   if (action === "serve" && !args.length) {
     const { serve } = await import("../src/server.mjs");

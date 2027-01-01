@@ -203,3 +203,54 @@ test(
     assert.equal(f.invoke("status").state, "APPROVED");
   },
 );
+
+test(
+  "a timecoded fixture defect requires new candidate bytes and independent review",
+  options,
+  (t) => {
+    const f = fixture(t);
+    const failure = f.decision("fixture-defect", "FAIL");
+    failure.reviewer.capabilities_exercised.push(
+      "visual_playback",
+      "audio_listening",
+    );
+    failure.defects = [
+      {
+        gate: "perceptual",
+        description: "00:01.000 HIGH — move the title within the safe zone.",
+      },
+    ];
+    assert.equal(f.record(failure).state, "REVISION_REQUIRED");
+    f.invoke("promote", ["--authorize-local"], false);
+    const repaired = "output/repair.mp4";
+    fs.writeFileSync(
+      path.join(f.workspace, repaired),
+      "TEST FIXTURE ONLY: different candidate bytes",
+    );
+    f.invoke("render-attempt", [
+      "--attempt-id",
+      "repair-1",
+      "--outcome",
+      "succeeded",
+      "--repair-kind",
+      "perceptual",
+    ]);
+    const next = f.invoke("submit-candidate", [
+      "--candidate",
+      repaired,
+      "--render-attempt-id",
+      "repair-1",
+    ]);
+    assert.notEqual(next.candidate.sha256, f.submitted.candidate.sha256);
+    assert.equal(next.state, "REVIEW_INCOMPLETE");
+    f.record(f.decision("stale-review", "PASS"), { success: false });
+    const pass = f.decision("fixture-recheck", "PASS");
+    pass.candidate_sha256 = next.candidate.sha256;
+    assert.equal(f.record(pass).state, "APPROVED");
+    f.invoke("promote", ["--authorize-local"]);
+    assert.deepEqual(
+      fs.readFileSync(path.join(f.workspace, repaired)),
+      fs.readFileSync(path.join(f.workspace, "output/final.mp4")),
+    );
+  },
+);

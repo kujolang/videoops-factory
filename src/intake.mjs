@@ -1,11 +1,44 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { readText } from "./files.mjs";
-import { requireThat, normalize } from "./plan.mjs";
+import { requireThat, normalize, load } from "./plan.mjs";
 
 export async function intake(source, provider) {
   const dir = (await fs.lstat(source)).isDirectory();
-  const file = dir ? path.join(source, "request.md") : source;
+  const names = dir ? await fs.readdir(source) : [];
+  const file = dir
+    ? path.join(
+        source,
+        names.includes("original-request.md")
+          ? "original-request.md"
+          : "request.md",
+      )
+    : source;
+  if (names.includes("producer-request.json")) {
+    const receipt = await load(path.join(source, "producer-request.json"));
+    const original = await readText(file, 12001);
+    requireThat(
+      receipt.schema === "videoops.production-request/v1" &&
+        receipt.fixture === false &&
+        receipt.source_sha256 ===
+          createHash("sha256").update(original).digest("hex"),
+      "request receipt",
+    );
+  }
+  if (names.includes("brief.json")) {
+    const supplied = await load(path.join(source, "brief.json"));
+    await normalize(supplied);
+    requireThat(!provider, "planner on structured input");
+    if (names.includes("original-request.md") || names.includes("request.md")) {
+      const full = await readText(file, 12001);
+      requireThat(
+        [supplied.request, supplied.request + "\n"].includes(full),
+        "conflicting intake",
+      );
+    }
+    return { brief: supplied, usage: null };
+  }
   const request = await readText(file, 12000);
   requireThat(request.trim() && request.length <= 12000, "request");
   const b = {

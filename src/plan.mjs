@@ -1,7 +1,7 @@
 import path from "node:path";
 import { readText } from "./files.mjs";
 import { root } from "./settings.mjs";
-import { validateBrief, containedFile } from "./contracts.mjs";
+import { validateBrief, validatePlan, containedFile } from "./contracts.mjs";
 import { film } from "./bloodshot.mjs";
 
 export const formats = {
@@ -53,6 +53,7 @@ export async function normalize(b) {
   );
   requireThat(
     ["hyperframes", "bloodshot", "hybrid", "auto"].includes(b.engine) &&
+      typeof b.format === "string" &&
       Object.hasOwn(formats, b.format) &&
       [24, 30].includes(b.fps),
     "profile",
@@ -97,7 +98,8 @@ export async function normalize(b) {
       "asset rights",
     );
     requireThat(
-      typeof a.sha256 === "string" &&
+      typeof a.kind === "string" &&
+        typeof a.sha256 === "string" &&
         /^[a-f0-9]{64}$/.test(a.sha256) &&
         {
           image: /\.(png|jpe?g|webp)$/,
@@ -206,5 +208,28 @@ export function captions(plan) {
     vtt: "WEBVTT\n\n" + join("."),
     srt: join(","),
     transcript: cues.map((c) => c[2]).join("\n"),
+  };
+}
+
+// Preserve legacy presentation fields and map only the timeline to frame units.
+export function legacyTimeline(brief, storyboard) {
+  validateBrief(brief);
+  validatePlan(storyboard, brief);
+  const fps = brief.fps,
+    frames = Math.round(brief.duration * fps);
+  let edge = 0;
+  const scenes = storyboard.scenes.map((scene) => {
+    const first = edge;
+    edge = Math.round((scene.start + scene.duration) * fps);
+    requireThat(edge > first && edge <= frames, "legacy frame range");
+    return { ...scene, first, end: edge, frames: edge - first };
+  });
+  requireThat(edge === frames, "legacy end frame");
+  return {
+    ...storyboard,
+    frames,
+    scenes,
+    engine: "hyperframes",
+    audio: "silent",
   };
 }
