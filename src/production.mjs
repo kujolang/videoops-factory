@@ -250,7 +250,39 @@ export async function production(
           path.join(await workspaceFor(parent), "state.json"),
         );
         requireThat(prior.brief.client === plan.client, "client");
-        requireThat(prior.finishedAt, "active parent");
+        if (!prior.finishedAt) {
+          requireThat(
+            resume &&
+              prior.id === parent &&
+              prior.stage === "technical" &&
+              prior.status === "REVIEWING" &&
+              !prior.output &&
+              !prior.sha256 &&
+              Number.isSafeInteger(prior.pid) &&
+              prior.pid > 1,
+            "active parent",
+          );
+          let exited = false;
+          try {
+            process.kill(prior.pid, 0);
+          } catch (err) {
+            exited = err.code === "ESRCH";
+          }
+          requireThat(exited, "active parent");
+          const previous = await workspaceFor(parent);
+          for (const file of [
+            path.join(root, ".runtime/render-queue/active"),
+            path.join(previous, "review/runtime"),
+            path.join(previous, "cancel.request"),
+          ]) {
+            const absent = await fs.lstat(file).then(
+              () => false,
+              (err) => err.code === "ENOENT",
+            );
+            requireThat(absent, "unresolved checkpoint");
+          }
+          state.interruptedParent = parent;
+        }
         state.failedCandidates = prior.failedCandidates || [];
         if (!resume) {
           requireThat(prior.output && prior.sha256, "revision source");
@@ -307,7 +339,8 @@ export async function production(
         }
         if (resume) {
           requireThat(
-            ["BLOCKED", "CANCELLED"].includes(prior.status) &&
+            (state.interruptedParent ||
+              ["BLOCKED", "CANCELLED"].includes(prior.status)) &&
               prior.planHash === state.planHash,
             "resume",
           );
@@ -389,6 +422,8 @@ export async function production(
           const record = await load(path.join(previous, "picture.json")).catch(
             () => null,
           );
+          if (state.interruptedParent)
+            requireThat(record?.key === cacheKey, "changed checkpoint");
           if (record && record.key === cacheKey) {
             video = path.join(w, "production/reused.mp4");
             await copyVerifiedAsset(
