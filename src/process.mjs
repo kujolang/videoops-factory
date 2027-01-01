@@ -1,10 +1,13 @@
+import {AsyncLocalStorage} from 'node:async_hooks';
+export const execution=new AsyncLocalStorage();
 import { spawn } from 'node:child_process';
 
 export function command(bin, args, {
   cwd, env = {}, inheritEnv = true, input = '', timeout = 600000,
-  maxBytes = 4000000, allowNonzero = false,
+  maxBytes = 4000000, allowNonzero = false, binary = false, signal: abort=execution.getStore(),
 } = {}) {
   return new Promise((resolve, reject) => {
+    abort?.throwIfAborted();
     const group = process.platform !== 'win32';
     const child = spawn(bin, args, {
       cwd, env: inheritEnv ? { ...process.env, ...env } : env,
@@ -27,6 +30,8 @@ export function command(bin, args, {
       signal('SIGTERM');
       escalation = setTimeout(() => signal('SIGKILL'), 1000);
     }
+    const cancel = () => stop(new Error("Cancelled"));
+    abort?.addEventListener("abort",cancel,{once:true});
     const deadline = setTimeout(() => stop(new Error('Command timed out')), timeout);
     function capture(chunks, chunk) {
       if (failure) return;
@@ -35,6 +40,7 @@ export function command(bin, args, {
       else chunks.push(chunk);
     }
     function clearTimers() {
+      abort?.removeEventListener("abort",cancel);
       clearTimeout(deadline);
       clearTimeout(escalation);
     }
@@ -49,7 +55,7 @@ export function command(bin, args, {
         reject(failure);
         return;
       }
-      const out = Buffer.concat(stdout).toString('utf8');
+      const out = binary ? Buffer.concat(stdout) : Buffer.concat(stdout).toString('utf8');
       const err = Buffer.concat(stderr).toString('utf8');
       if (code !== 0 && !allowNonzero) reject(new Error(`${bin} failed (${code}): ${err.slice(-2500)}`));
       else resolve({ out, err, code });
