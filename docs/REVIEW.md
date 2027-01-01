@@ -15,3 +15,22 @@ The run contains a technical decision with `perceptual: REVIEW_INCOMPLETE`. A ca
 The `--authorize-local` flag represents the operator's action, not permission embedded in model output. This is a local tool, not a defense against another process running as the same user. The Factory Floor distinguishes the run snapshot from recorded review decisions. Use `review status` for current verification before promotion.
 
 A repair produces a new render attempt and candidate. Submit it through `review render-attempt` and `review submit-candidate` before recording a new decision. The canonical ledger limits failed defect cycles to three. The first release does not automatically run an editor repair loop or upload final videos to a public account.
+
+## Solo owner playback evidence
+
+A solo operator may watch and listen to the entire candidate and record a
+human perceptual decision under their own identity. An independent agent can
+critique that same candidate separately in the calling campaign. Keep the
+agent critique separate from the owner's viewing and listening record.
+
+Run `node bin/videoops-factory.mjs solo-review ID` to verify the current human
+decision. This local read-only command uses the pinned VideoOps service to
+check the active candidate, both review gates and preserved evidence under
+one lock. It returns the exact candidate hash, human identity, capabilities,
+decision ID, review time and evidence digests. Keep the result private.
+A later perceptual decision supersedes the earlier one. Even if normal
+status shows APPROVED, the command exits nonzero for an agent-only review
+or missing full playback or listening. It never records decisions or promotes
+a film. The caller must match the candidate hash and reviewer identity to
+the campaign and check the independent critique separately. Local identities
+are operator attestations.

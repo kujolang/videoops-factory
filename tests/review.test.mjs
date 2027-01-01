@@ -293,3 +293,74 @@ test(
     assert.equal(state.sha256, f.submitted.candidate.sha256);
   },
 );
+
+// Exercise the real CLI on an isolated copy of the synthetic ledger.
+function solo(t, f) {
+  const dir = path.join(root, ".runtime/runs");
+  fs.mkdirSync(dir, { recursive: true });
+  const workspace = fs.mkdtempSync(path.join(dir, "solo-review-test-"));
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const id = path.basename(workspace);
+  return (pass = false) => {
+    fs.cpSync(f.workspace, workspace, { recursive: true });
+    const ledger = path.join(workspace, "review/runtime/ledger.json");
+    const before = fs.statSync(ledger);
+    const result = spawnSync(
+      process.execPath,
+      [path.join(root, "bin/videoops-factory.mjs"), "solo-review", id],
+      { encoding: "utf8", timeout: 30000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, pass ? 0 : 1, result.stderr);
+    assert.equal(fs.statSync(ledger).ino, before.ino);
+    assert.equal(fs.statSync(ledger).mtimeMs, before.mtimeMs);
+    if (!pass) {
+      assert.equal(result.stdout, "");
+      return;
+    }
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.id, id);
+    return report;
+  };
+}
+
+test("solo review follows the selected human decision, never promoting", options, (t) => {
+  const f = fixture(t);
+  const inspect = solo(t, f);
+  f.record(f.decision("tech"));
+  inspect();
+  const human = f.decision("owner", "PASS");
+  human.technical = "NOT_REVIEWED";
+  human.reviewer.capabilities_exercised = ["visual_playback", "audio_listening"];
+  f.record(human);
+  const tech = f.decision("new-tech", "NOT_REVIEWED");
+  f.record(tech);
+  const report = inspect(true);
+  assert.equal(report.status, "APPROVED");
+  assert.equal(report.technical, "PASS");
+  assert.equal(report.perceptual, "PASS");
+  assert.equal(report.decisionId, "owner");
+  assert.equal(report.sha256, human.candidate_sha256);
+  assert.deepEqual(report.reviewer, human.reviewer);
+  assert.equal(report.reviewedAt, human.reviewed_at);
+  assert.equal(report.evidence[0].sha256, createHash("sha256")
+    .update(fs.readFileSync(path.join(f.workspace, "evidence.json"))).digest("hex"));
+  const agent = f.decision("agent", "PASS");
+  agent.reviewer.type = "agent";
+  assert.equal(f.record(agent).state, "APPROVED");
+  inspect();
+  f.record(f.decision("pending"));
+  inspect();
+});
+
+test("solo review refuses candidate drift and changed review evidence", options, (t) => {
+  const f = fixture(t);
+  const inspect = solo(t, f);
+  f.record(f.decision("owner", "PASS"));
+  const bytes = fs.readFileSync(f.candidate);
+  fs.writeFileSync(f.candidate, "changed");
+  inspect();
+  fs.writeFileSync(f.candidate, bytes);
+  fs.writeFileSync(path.join(f.workspace, "evidence.json"), "changed");
+  inspect();
+});

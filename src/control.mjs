@@ -1,3 +1,5 @@
+import { command } from "./process.mjs";
+import { root } from "./settings.mjs";
 import { once } from "node:events";
 import { profiles } from "./profiles.mjs";
 import fs from "node:fs/promises";
@@ -23,6 +25,16 @@ export async function status(id) {
     review,
   };
 }
+export async function soloReview(id) {
+  const workspace = await workspaceFor(id);
+  const { out } = await command(
+    path.join(root, ".runtime/venv/bin/python"),
+    ["-BI", path.join(root, "scripts/solo-review.py"), workspace],
+    { inheritEnv: false, env: { PATH: process.env.PATH }, timeout: 30000 },
+  );
+  return JSON.parse(out);
+}
+
 export async function cancel(id) {
   const w = await workspaceFor(id);
   const state = await load(containedFile(w, "state.json"));

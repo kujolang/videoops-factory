@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import { runFactory } from "../src/runner.mjs";
 import { load, normalize, legacyTimeline } from "../src/plan.mjs";
 import { production, workspaceFor, canonical } from "../src/production.mjs";
-import { status, cancel, mcp } from "../src/control.mjs";
+import { status, soloReview, cancel, mcp } from "../src/control.mjs";
 import { intake } from "../src/intake.mjs";
 import { exportRun } from "../src/evidence.mjs";
 import { verify } from "../scripts/verify-bundle.mjs";
@@ -77,6 +77,7 @@ async function main() {
       resume: true,
     });
   if (action === "status" && args.length === 1) return status(a);
+  if (action === "solo-review" && args.length === 1) return soloReview(a);
   if (action === "cancel" && args.length === 1) return cancel(a);
   if (action === "preview" && args.length === 1) {
     const state = await status(a);
@@ -110,7 +111,7 @@ async function main() {
   if (action === "export" && args.length === 2) return exportRun(a, b);
   if (action === "verify" && args.length === 2) return verify(a, b);
   throw Error(
-    "Usage: factory profiles | catalog | media PROJECT OPERATION | replay BRIEF PLAN | init REQUEST FILE [ollama] | validate/plan/dry-run/run/render FILE | serve | mcp | status/preview/cancel ID | resume/revise ID FILE | review ID DECISION --authorize-local | promote ID --authorize-local | export ID DIR | verify DIR SHA256",
+    "Usage: factory profiles | catalog | media PROJECT OPERATION | replay BRIEF PLAN | init REQUEST FILE [ollama] | validate/plan/dry-run/run/render FILE | serve | mcp | status/solo-review/preview/cancel ID | resume/revise ID FILE | review ID DECISION --authorize-local | promote ID --authorize-local | export ID DIR | verify DIR SHA256",
   );
 }
 try {
