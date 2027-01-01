@@ -61,6 +61,9 @@ export async function exportRun(id, dir, redacted = false) {
       .filter((a) => a.kind !== "image" && /^[a-z0-9-]+$/.test(a.id))
       .map((a) => "assets/" + a.id + ".receipt.json"),
     "picture.json",
+    "output/chapters.json",
+    "planning/revision.json",
+    "planning/fixes.json",
     "planning/plan.json",
     "assets/registry.json",
     "review/decision.json",

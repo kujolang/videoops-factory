@@ -211,7 +211,27 @@ export async function production(
       finishedAt: new Date().toISOString(),
       elapsedMs: Date.now() - t,
     });
+    const artifact = {
+      intake: "brief.json",
+      storyboard: "planning/plan.json",
+      registry: "assets/registry.json",
+      composition: "picture.json",
+      technical: "review/evidence/delivery.json",
+    }[role];
     await save(path.join(w, "planning/" + role + "-handoff.json"), {
+      schema: "kujo.handoff/v1",
+      assignment: id,
+      currentOwner: role,
+      nextOwner: next,
+      goal: plan.title,
+      scope: "Local authored production",
+      artifacts: [artifact],
+      evidence: [artifact],
+      decisions: ["Verified " + artifact],
+      unresolvedQuestions:
+        role === "technical" ? ["Full playback and listening required"] : [],
+      allowedNextActions: [next],
+      stopCondition: "Missing evidence, permission or required capability",
       role,
       next,
       mode: "deterministic",
@@ -231,6 +251,60 @@ export async function production(
         );
         requireThat(prior.brief.client === plan.client, "client");
         requireThat(prior.finishedAt, "active parent");
+        state.failedCandidates = prior.failedCandidates || [];
+        if (!resume) {
+          requireThat(prior.output && prior.sha256, "revision source");
+          const previous = await workspaceFor(parent);
+          const review = await canonical(previous, "review", "status");
+          requireThat(
+            review.candidate.sha256 === prior.sha256 &&
+              review.state !== "BLOCKED",
+            "revision lineage",
+          );
+          if (review.state === "REVISION_REQUIRED") {
+            state.failedCandidates = [
+              ...new Set([...state.failedCandidates, prior.sha256]),
+            ];
+            requireThat(
+              state.failedCandidates.length < 3,
+              "three failed review cycles",
+            );
+            const ledger = await load(
+              containedFile(previous, "review/runtime/ledger.json"),
+            );
+            const defects = ledger.decisions
+              .filter(
+                (r) =>
+                  r.decision.candidate_sha256 === prior.sha256 &&
+                  review.review_ids.includes(r.decision.id),
+              )
+              .flatMap((r) => r.decision.defects);
+            requireThat(
+              defects.length > 0 && defects.length <= 50,
+              "bounded fixes",
+            );
+            await save(path.join(w, "planning/fixes.json"), {
+              from: parent,
+              sha256: prior.sha256,
+              defects,
+            });
+          }
+          await save(path.join(w, "planning/revision.json"), {
+            parent,
+            source: prior.sha256,
+            fromPlan: prior.planHash,
+            toPlan: state.planHash,
+            changedScenes: plan.scenes
+              .filter(
+                (scene, i) =>
+                  hash(scene) !== hash(prior.brief.scenes[i] ?? null),
+              )
+              .map((s) => s.id),
+            removedScenes: prior.brief.scenes
+              .slice(plan.scenes.length)
+              .map((s) => s.id),
+          });
+        }
         if (resume) {
           requireThat(
             ["BLOCKED", "CANCELLED"].includes(prior.status) &&
@@ -247,6 +321,19 @@ export async function production(
     });
     await stage("storyboard", "registry", async () => {
       await save(path.join(w, "planning/plan.json"), plan);
+      const chapters = plan.scenes.map((s) => ({
+        id: s.id,
+        title: s.headline,
+        first: s.first,
+        end: s.end,
+        firstSample: (s.first * 48000) / plan.fps,
+        endSample: (s.end * 48000) / plan.fps,
+        source:
+          plan.engine === "bloodshot"
+            ? "production/bloodshot/vops.blood"
+            : "production/hyperframes/index.html",
+      }));
+      await save(path.join(w, "output/chapters.json"), chapters);
       if (plan.scenes.some((s) => s.caption)) {
         const { vtt, srt, transcript } = captions(plan);
         for (const [name, text] of Object.entries({
@@ -280,9 +367,16 @@ export async function production(
         await save(path.join(w, "planning/toolchain.json"), tools);
         const cacheKey = hash([
           tools,
-          plan,
-
-          process.env.VIDEOOPS_BLOODSHOT_CONTAINER || null,
+          {
+            ...plan,
+            assets: plan.assets.filter((a) => a.kind !== "audio"),
+            narration: null,
+            audio: null,
+            scenes: plan.scenes.map(({ caption, ...s }) => s),
+          },
+          plan.engine === "hyperframes"
+            ? null
+            : process.env.VIDEOOPS_BLOODSHOT_CONTAINER || null,
           await Promise.all(
             ["production", "template", "render", "bloodshot"].map((n) =>
               digestFile(path.join(root, "src", n + ".mjs")),
@@ -290,7 +384,7 @@ export async function production(
           ),
         ]);
         let video;
-        if (resume) {
+        if (parent) {
           const previous = await workspaceFor(parent);
           const record = await load(path.join(previous, "picture.json")).catch(
             () => null,
@@ -347,6 +441,10 @@ export async function production(
         );
         return result;
       },
+    );
+    requireThat(
+      !state.failedCandidates?.includes(delivery.sha256),
+      "unchanged rejected candidate",
     );
     state.output = "output/candidate.mp4";
     state.sha256 = delivery.sha256;
