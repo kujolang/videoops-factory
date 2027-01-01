@@ -203,3 +203,56 @@ test("overall loudness cannot conceal silent caption intervals", async () => {
     [],
   );
 });
+
+test("local media cannot name a host and only the authorized provider path gets its credential", async () => {
+  const { providerEnvironment } = await import("../src/media.mjs");
+  for (const file of [
+    "https://example.invalid/x.mp4",
+    "//example.invalid/x.mp4",
+    "../x.mp4",
+    "/x.mp4",
+    "file:x.mp4",
+  ]) {
+    await assert.rejects(
+      normalize({
+        ...b,
+        assets: [
+          {
+            id: "take",
+            kind: "video",
+            source: "Camera",
+            rights: "Original",
+            file,
+            sha256: "0".repeat(64),
+          },
+        ],
+      }),
+      /rights/,
+    );
+  }
+  const before = process.env.ELEVENLABS_API_KEY;
+  try {
+    process.env.ELEVENLABS_API_KEY = "test-only-placeholder";
+    for (const action of [
+      "doctor",
+      "providers",
+      "import",
+      "status",
+      "revoke",
+      "reconcile",
+      "fingerprint",
+    ])
+      assert.deepEqual(Object.keys(providerEnvironment(action)).sort(), [
+        "PATH",
+        "PYTHONDONTWRITEBYTECODE",
+      ]);
+    for (const action of ["generate", "authorize"])
+      assert.equal(
+        providerEnvironment(action).ELEVENLABS_API_KEY,
+        "test-only-placeholder",
+      );
+  } finally {
+    if (before === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = before;
+  }
+});

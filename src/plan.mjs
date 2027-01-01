@@ -90,6 +90,7 @@ export async function normalize(b) {
     );
     requireThat(
       string(a.file, 300) &&
+        !/^[a-z][a-z0-9+.-]*:|^[/\\]|\\|(?:^|\/)\.\.(?:\/|$)/i.test(a.file) &&
         string(a.source, 500) &&
         string(a.rights, 500) &&
         (!Object.hasOwn(a, "expires") ||

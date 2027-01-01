@@ -60,13 +60,7 @@ export async function mediaOperation([project, action, ...args]) {
     params.push("--disposition", disposition);
   }
   if (privileged && action !== "generate") params.push("--authorize-local");
-  const env = { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: "1" };
-  if (
-    privileged &&
-    ["authorize", "generate"].includes(action) &&
-    process.env.ELEVENLABS_API_KEY
-  )
-    env.ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+  const env = providerEnvironment(action);
   const { out, code } = await command(videoopsBinary, params, {
     inheritEnv: false,
     env,
@@ -78,4 +72,14 @@ export async function mediaOperation([project, action, ...args]) {
       result.error || result.state || "Canonical media request failed",
     );
   return result;
+}
+
+export function providerEnvironment(action) {
+  const env = { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: "1" };
+  if (
+    ["authorize", "generate"].includes(action) &&
+    process.env.ELEVENLABS_API_KEY
+  )
+    env.ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+  return env;
 }
