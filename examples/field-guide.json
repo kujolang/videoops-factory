@@ -1,0 +1,17 @@
+{
+  "schema":"kujo.videoops.brief/v2",
+  "id":"field-guide",
+  "title":"Guide de terrain",
+  "client":"tideline",
+  "locale":"fr",
+  "request":"A square three-shot French intertitle sequence for a field guide. Use intentional silence.",
+  "engine":"hyperframes",
+  "format":"1:1",
+  "fps":30,
+  "pack":"paper",
+  "scenes":[
+    {"headline":"Au bord de la mer","frames":90,"caption":"Au bord de la mer"},
+    {"headline":"Observez la marée","frames":90,"caption":"Observez la marée"},
+    {"headline":"Notez vos observations","frames":90,"caption":"Notez vos observations"}
+  ]
+}

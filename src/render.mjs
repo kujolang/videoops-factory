@@ -3,7 +3,8 @@ import {mkdir,writeFile,copyFile,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {digestFile} from './files.mjs';
-import {compileTemplate} from './template.mjs';
+import {normalize} from './plan.mjs';
+import {compileTemplate,compileStoryboard} from './template.mjs';
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repository,'node_modules/.bin/hyperframes');
 
@@ -22,8 +23,11 @@ function validate(plan) {
 }
 
 /** Compile data through the trusted template; never execute model-authored source. */
-export async function renderProject({workspace,plan,assets,onProgress = () => {}}) {
-  validate(plan);
+export async function renderProject({workspace,plan,assets,brief, onProgress = () => {}}) {
+  if(brief){
+    plan=await normalize(brief);
+    if(!plan.frames||plan.engine==='bloodshot')throw Error('Invalid browser plan');
+  }else validate(plan);
   workspace = await realpath(workspace);
   const composition = path.join(workspace,'production/hyperframes');
   const output = path.join(workspace,'output');
@@ -38,8 +42,8 @@ export async function renderProject({workspace,plan,assets,onProgress = () => {}
     let result;
     try {
       const child = await command(bin,args,{
-        cwd:composition,
-        env:{HYPERFRAMES_SKIP_SKILLS:'1',HYPERFRAMES_NO_UPDATE_CHECK:'1'},
+        cwd:composition,signal:name==="preview-stop"?null:undefined,
+        inheritEnv:false,env:{PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:process.env.TMPDIR,HYPERFRAMES_SKIP_SKILLS:'1',HYPERFRAMES_NO_UPDATE_CHECK:'1'},
         timeout:30*60*1000,
         maxBytes:16*1024*1024,
         allowNonzero:true,
@@ -73,7 +77,7 @@ export async function renderProject({workspace,plan,assets,onProgress = () => {}
   }
   for (const scene of plan.scenes) if (scene.assetId && !ids.has(scene.assetId)) throw new Error(`Missing scene asset ${scene.assetId}`);
   await copyFile(path.join(repository,'node_modules/gsap/dist/gsap.min.js'),path.join(composition,'assets/gsap.min.js'));
-  for (const [name,html] of Object.entries(compileTemplate(plan,copied))) await writeFile(path.join(composition,name),html);
+  for (const [name,html] of Object.entries((brief?compileStoryboard:compileTemplate)(plan,copied))) await writeFile(path.join(composition,name),html);
   checks.version=(await run(cli,['--version'],'version')).stdout.trim();
   checks.lint = JSON.parse((await run(cli,['lint',composition,'--json'],'lint')).stdout);
   checks.check = JSON.parse((await run(cli,['check',composition,'--json'],'check')).stdout);

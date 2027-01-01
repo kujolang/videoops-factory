@@ -1,0 +1,18 @@
+{
+  "schema": "kujo.videoops.brief/v2",
+  "id": "tideline",
+  "title": "Tide Almanac",
+  "request": "Create a quiet opening title for the Tideline field guide.",
+  "client": "tideline",
+  "locale": "en",
+  "engine": "hybrid",
+  "format": "16:9",
+  "fps": 24,
+  "pack": "harbor",
+  "scenes": [
+    {
+      "headline": "Follow the tide",
+      "frames": 72
+    }
+  ]
+}
