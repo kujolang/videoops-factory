@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "fingerprint": "7b0cf5d57bf27bff3637c81a312fd29b08d4e1364ec26dbafb3877cd0bbbd03e",
+  "fingerprint": "e1555b92c5ab4906188f8feec6a522614031d25bc1ac2a56e2cfbb89c7f116b8",
   "criteria": [
     {
       "id": 1,
       "name": "Legacy render parity",
       "owner": "Editor",
       "command": "node bin/videoops-factory.mjs replay examples/launch-brief.json examples/launch-plan.json && node bin/videoops-factory.mjs replay examples/social-brief.json examples/social-plan.json",
-      "evidence": "Two real 360-frame campaigns and aggregate regression tests. Operator replay excluded inference.",
+      "evidence": "Two real 360-frame campaigns and aggregate regression tests. Operator replay excluded inference. Second pass recheck aae7f93 in docs/audits/repository-hardening.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "65dab1f",
       "runs": [
@@ -23,7 +23,7 @@
       "name": "Team and workflow contracts",
       "owner": "Producer",
       "command": "npm run doctor && node bin/videoops-factory.mjs catalog",
-      "evidence": "Six agents, six workflow manifests and 37 skills. Production initializer and actual handoffs exercised in replay.",
+      "evidence": "Six agents, six workflow manifests and 37 skills. Production initializer and actual handoffs exercised in replay. Second pass recheck aae7f93 in docs/audits/repository-hardening.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "65dab1f",
       "runs": [
@@ -38,7 +38,7 @@
       "name": "Intake convergence",
       "owner": "Producer",
       "command": "node --test tests/production.test.mjs",
-      "evidence": "Canonical request digest and conflict checks, plain text, local structured planning, authored normalization and legacy 360-frame CTA preservation. No arbitrary PackWrite conversion.",
+      "evidence": "Canonical request digest and conflict checks, plain text, local structured planning, authored normalization and legacy 360-frame CTA preservation. No arbitrary PackWrite conversion. Second pass recheck aae7f93 in docs/audits/repository-hardening.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "847ae81",
       "runs": [
@@ -198,7 +198,7 @@
       "name": "Recovery and resource limits",
       "owner": "Operator",
       "command": "node scripts/qualify-recovery.mjs",
-      "evidence": "Cancellation and SIGKILL at technical handoff. Injected low disk refused. Child reused validated picture and deadline. Active worker loss requires operator inspection. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
+      "evidence": "Cancellation and SIGKILL at technical handoff. Injected low disk refused. Child reused validated picture and deadline. Active worker loss requires operator inspection. See docs/audits/repository-hardening.md for rechecks on 6ceb986. Second pass recheck aae7f93 in docs/audits/repository-hardening.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "847ae81",
       "runs": [
@@ -229,7 +229,7 @@
       "name": "Operator interfaces",
       "owner": "Operator",
       "command": "node scripts/qualify-floor.mjs ID",
-      "evidence": "Use CHROME and a captioned ID. Chrome mobile/desktop, SDK 1.32.2 stdio client and CLI agree on pending review. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
+      "evidence": "Use CHROME and a captioned ID. Chrome mobile/desktop, SDK 1.32.2 stdio client and CLI agree on pending review. See docs/audits/repository-hardening.md for rechecks on 6ceb986. Second pass recheck aae7f93 in docs/audits/repository-hardening.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "8542663",
       "runs": [

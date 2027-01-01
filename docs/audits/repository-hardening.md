@@ -56,3 +56,39 @@ The export probe summed file sizes on JavaScript fs.promises.open calls under th
 ## Cross-repository follow-ups and remaining work
 
 No changes required in other repositories. No new open P0–P2 finding in the reviewed scope. Needs more evidence for mid-render worker loss and live paid providers. The prior shared worker storage issue remains tracked separately. P3 formatting changes to unaffected legacy modules are not worth the churn. This pass grants no creative approval.
+
+## Second pass · 2026-12-31
+
+VideoOps Factory, main, clean 7da45622a9f400cfc34dce537d691b4a9c460edf through verified implementation aae7f9322ea98dfedc6be2b9f73539f90a1b597b. The first pass above remains historical. This review focused on producer inputs, role guidance, continuation and the read-only Floor. The baseline passed doctor, 43 tests, link checks and all 18 scoped acceptance records.
+
+### Findings and implementation
+
+High confidence throughout. Evidence comes from direct control flow, before/after file counts and regression tests.
+
+| ID | Priority | Area | Finding | Evidence | Action | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 8 | P1 | Proposal context | Reopened shared contracts for validation, hashing and prompt assembly | 110 opens per catalog before proposal-specific reads | src/files.mjs, src/catalog.mjs and src/agent.mjs now digest the bytes used and select guidance in role order. tests/catalog.test.mjs checks all six roles | Fixed |
+| 9 | P0 | Intake | Checked a request digest then reread the file for planning. A second request alias was ignored | Canonical launch intake read its request twice | src/intake.mjs uses one snapshot and rejects conflicting aliases. tests/intake.test.mjs covers both names and changed bytes | Fixed |
+| 10 | P1 | Planning | A parseable partial reply could proceed. An occupied destination failed only after local inference | Stubbed length-limited response and existing destination | Require completed Ollama output and successful model listing. Preflight output and keep exclusive creation | Fixed |
+| 11 | P0 | CLI | Extra v1 frames field concealed Codex effects in dry-run. Some commands ignored trailing arguments | Legacy brief with frames set to one still takes the v1 production route | bin/videoops-factory.mjs and src/production.mjs route by schema. tests/intake.test.mjs checks effects, pixels and invocation errors | Fixed |
+| 12 | P0 | Recovery | A child blocked during parent validation could itself qualify for continuation using a new deadline | Previous eligibility used only terminal status and plan hash | Require matching identity, no submitted output and completed intake for derived attempts. tests/production.test.mjs covers the boundary | Fixed |
+| 13 | P1 | Recovery proof | First prefix match could select a prior fixture | Reused loss-309b3d3c on a populated workspace | scripts/qualify-recovery.mjs selects only a new workspace and checks child PID | Fixed |
+| 14 | P0 | Review | The Floor could show decisions for a different output or a playback PASS lacking required capabilities | Conditional requests in tests/server.test.mjs cover edited records, path and digest mismatches, incomplete listening and unavailable evidence | src/server.mjs binds the display to the recorded output and reports missing coverage. The canonical CLI remains authoritative | Fixed |
+
+### Efficiency, coverage and compatibility
+
+- 0–2. Rechecked CLI routes, contracts, catalog consumers, pinned services, examples, tests and CI. Removed redundant reads without introducing a process-wide cache.
+- 3–6. On the same Intel Mac, Node 26.12.1, instrumented fs.promises.open in .runtime/pass2-probe.mjs for three calls to catalog per revision. Each went from 110 opens and 170,361 source bytes to 57 and 102,766. The compact JSON digest was 420fc6d9c7d20ad2f5980cceefd05941151d1290ddaeae170fe78d955d8635be every time. Pretty CLI output remained byte-identical at 7,499 bytes. A canonical launch intake went from four opens and 6,629 bytes to three and 5,308. Counts reflect file sizes opened, not device reads. No wall-time, memory or token savings claimed. Tool registration, model budget, handoff size and replay behavior are unchanged. Role text remains internal to proposal assembly. No full guidance in CLI output.
+- 7–9. Checked explicit failure behavior, role input scope, provider selection, exclusive writes, review provenance and continuation. No new execution authority. Read-only snapshots cannot attest current bytes. No hostile-input work or live paid dispatch. A rejected child must be retried from its parent. A root blocked before submission can still resume. No automated worker takeover.
+- 10–11. Same dependencies and public data formats. Existing valid CLI calls, environment settings and MCP schemas are unchanged. Extra arguments are rejected on affected commands. Duplicate request aliases now require exact agreement. See the [operator guide](../PRODUCTION.md). No separate build, binary, lint or type targets.
+- 12–15. Six added tests run through the normal suite. The complete catalog integration requires setup and runs in the Ubuntu qualification job. Acceptance detected stale sources before evidence refresh. Follow the first pass fingerprint procedure after rechecking impacted behavior. No timing thresholds added.
+- 16–18. Preserved active legacy examples, declarative role files and prior evidence. No cross-repository change required. No new open P0–P2 finding in scope. P3 formatting churn deferred. Live paid proposals and active worker loss still need separate qualification. Existing shared worker storage concern unchanged.
+
+### Second verification receipt
+
+- `npm run verify` passed 49 tests and local links. `npm run doctor` passed. `node --test tests/intake.test.mjs tests/production.test.mjs` passed 19 tests. `node --test tests/catalog.test.mjs` passed. `node --test tests/server.test.mjs` passed 10 tests.
+- `node .runtime/pass2-probe.mjs` and `node bin/videoops-factory.mjs catalog | cmp - .runtime/catalog-before.json` passed. Probe and output snapshots stay private.
+- `node scripts/qualify-recovery.mjs loss-309b3d3c` passed after a real HyperFrames render, forced child exit and simulated low disk. New child retained deadline and SHA-256 02358765601672e5e5851f12ad12a0eb4141438b45edee84fa48329f51a01850.
+- `CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node scripts/qualify-floor.mjs tutorial-86b87505-be4e-45aa-98a1-fce3f7980e8c` passed at 390 and 1280 pixels with 12 shot controls, no overflow and incomplete playback review.
+- `node bin/videoops-factory.mjs init .runtime/request-local.txt .runtime/pass2-planned.json ollama` completed for the original three-word tide prompt using local qwen3.5:4b with 46 input and 58 output tokens. `node bin/videoops-factory.mjs validate .runtime/pass2-planned.json` passed.
+- `node bin/videoops-factory.mjs replay examples/launch-brief.json examples/launch-plan.json` produced the original movie hash 2e55be86980daa3972df6c79168b54314927ccda3cca7542c999ae7a04b7d539 and REVIEW_INCOMPLETE. No paid calls or approval. `npm run acceptance` passed 18 scoped records after refresh. `git diff --check 7da4562` passed.
