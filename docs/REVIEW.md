@@ -12,6 +12,6 @@ The run contains a technical decision with `perceptual: REVIEW_INCOMPLETE`. A ca
 .runtime/venv/bin/videoops review promote --workspace /absolute/run --destination output/final.mp4 --authorize-local
 ```
 
-The `--authorize-local` flag represents the operator's action, not permission embedded in model output. This is a local tool, not a defense against another process running as the same user. The Factory Floor's run snapshot reports the runner's final state; consult `review status` for later manual decisions and promotion.
+The `--authorize-local` flag represents the operator's action, not permission embedded in model output. This is a local tool, not a defense against another process running as the same user. The Factory Floor distinguishes the run snapshot from recorded review decisions. Use `review status` for current verification before promotion.
 
 A repair produces a new render attempt and candidate. Submit it through `review render-attempt` and `review submit-candidate` before recording a new decision. The canonical ledger limits failed defect cycles to three. The first release does not automatically run an editor repair loop or upload final videos to a public account.

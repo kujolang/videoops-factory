@@ -11,3 +11,9 @@ Credentials live in ignored `.runtime/provider/` or the provider's supported sec
 The dependency override pins Undici 7.30.2 to address advisories in the renderer's transitive version. See the [upstream security advisory](https://github.com/nodejs/undici/security/advisories/GHSA-mqg3-3v4r-cm32). Full renders and the dependency audit were rerun with the override.
 
 Report security concerns privately to the repository maintainers. Do not include account tokens or private source media in a public issue.
+
+## Authored profiles
+
+Use trusted client assets only. A source and rights string records an operator assertion. It cannot establish copyright clearance. Local preview, status, MCP and full exports may reveal project content. The redacted export keeps only selected timing, status and digest information. Protect all output workspaces. The verifier must come from a trusted checkout and the expected manifest hash must come from a separate trusted channel.
+
+The native adapter expects a dedicated, trusted Docker worker. The CLI checks network attachment and the source revision marker. These checks do not attest the worker image. Limit access to Docker, discard the worker after exporting its work and never let multiple clients share a worker. The local account remains the trust boundary. The UI cannot invoke paid generation or promotion. Both require independent operator actions.

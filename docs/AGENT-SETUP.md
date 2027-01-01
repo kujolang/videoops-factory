@@ -1,6 +1,6 @@
 # Set up a VideoOps factory
 
-Give your agent this instruction:
+For client projects and authored v2 input, follow the [production guide](PRODUCTION.md). The remaining instructions cover the legacy v1 route.
 
 > Clone kujolang/videoops-factory and follow its README. Install the pinned dependencies, sign in to Codex, run doctor and verification, then run the included launch brief. Open the Factory Floor and preserve the exact candidate for review. Help me write a sourced campaign brief and register assets I may use. Do not change the controller to fit ordinary copy or format changes. Do not buy media or publish anything without my authorization.
 

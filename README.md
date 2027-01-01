@@ -19,7 +19,26 @@ VideoOps Factory turns a sourced campaign brief and registered assets into lands
 
 **Standalone, local, early release.** This repository owns the VideoOps runner. [Software Factory](https://github.com/kujolang/software-factory) remains the separate factory for software contracts and tests. Neither repository is a universal engine for every kind of work; they share patterns and Kujo components.
 
-## Run the example
+## Authored production preview
+
+Start with the [operator guide](docs/PRODUCTION.md) for offline storyboards, client palettes, imported footage and narration, captions, four formats, local planning, revision and independent evidence checks. Use HyperFrames by default or configure the optional Linux Bloodshot worker for native and hybrid rendering. Review the [qualification ledger](docs/QUALIFICATION.md) before relying on a profile.
+
+```sh
+npm ci --ignore-scripts
+npm run setup
+npm run doctor
+node bin/videoops-factory.mjs run examples/tide.json
+npm start
+```
+
+Open the [local Floor](http://127.0.0.1:4381). Authored runs create output/candidate.mp4 and require independent review. For a model-free replay of the original campaigns use the supplied plans.
+
+```sh
+node bin/videoops-factory.mjs replay examples/launch-brief.json examples/launch-plan.json
+node bin/videoops-factory.mjs replay examples/social-brief.json examples/social-plan.json
+```
+
+## Run the original Codex example
 
 Use macOS or Linux, Git, Node **26.12.1 or later 26.x**, Python **3.10+**, FFmpeg/ffprobe **6+** with libx264/AAC, and a Codex account. Rendering downloads a browser when needed. Minimal Ubuntu also needs `libatomic1` for Node 26. See the [clean installation test](docs/ONBOARDING-BENCHMARK.md) for the complete tested prerequisites and timing scope. Windows users need a compatible Linux environment; native Windows is unsupported.
 
@@ -47,7 +66,7 @@ Each command creates a fresh run under `.runtime/runs/`. The example campaign us
 
 Already signed in to Codex? `npm run login -- --reuse-existing` copies only your authentication into the private, ignored factory home. It does not import tools, hooks or configuration. Use `VIDEOOPS_MODEL` to select a model your account supports.
 
-## What runs
+## What runs in the Codex example
 
 | Stage | Actual work |
 | --- | --- |
@@ -68,7 +87,7 @@ The render job closes its temporary preview. Reopen it with `npx hyperframes pre
 
 ## Make it yours
 
-Give your agent [the setup and brief guide](docs/AGENT-SETUP.md). Change the brief and register your own sourced assets without rewriting the controller. The first release supports screenshot-led, monochrome launch clips with three to five scenes, a Kujo bumper, 30fps, and 3–60-second silent output. Other editing styles, footage timelines and automatic narrated campaigns need an explicit extension to that contract.
+Give your agent [the setup and brief guide](docs/AGENT-SETUP.md). Change the brief and register your own sourced assets without rewriting the controller. The v1 contract supports screenshot-led, monochrome launch clips with three to five scenes, a Kujo bumper, 30fps, and 3–60-second silent output. Use a v2 authored brief for imported footage, narration, or client-specific palettes.
 
 The separate demo uses the canonical media workflow for an authorized Siren narration take. That does not turn the silent example runner into an automatic speech service.
 
