@@ -3,6 +3,7 @@ import {mkdir,writeFile,copyFile,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {digestFile} from './files.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import {normalize} from './plan.mjs';
 import {compileTemplate,compileStoryboard} from './template.mjs';
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,7 +26,12 @@ function validate(plan) {
 /** Compile data through the trusted template; never execute model-authored source. */
 export async function renderProject({workspace,plan,assets,brief, onProgress = () => {}}) {
   if(brief){
-    plan=await normalize(brief);
+    const checked=await normalize(brief);
+    if(plan && !isDeepStrictEqual(plan,checked))throw Error('Authored plan changed before render');
+    plan=checked;
+    const used = new Set(plan.scenes.map(scene => scene.assetId).filter(Boolean));
+    if(plan.engine==='hybrid') used.add('plate');
+    assets=assets.filter(asset=>used.has(asset.id));
     if(!plan.frames||plan.engine==='bloodshot')throw Error('Invalid browser plan');
   }else validate(plan);
   workspace = await realpath(workspace);
@@ -89,6 +95,7 @@ export async function renderProject({workspace,plan,assets,brief, onProgress = (
   if (!url) throw new Error('Preview did not return a local URL');
   checks.previewUrl=url;
   const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+  await response.body?.cancel();
   if (!response.ok) throw new Error('Preview HTTP check failed');
   const video=path.join(output,'draft.mp4');
   await run(cli,['render',composition,'--output',video,'--fps',String(plan.fps),'--quality','delivery','--workers','2','--strict'],'render');

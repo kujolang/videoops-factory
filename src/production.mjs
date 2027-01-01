@@ -424,7 +424,10 @@ export async function production(
         if (parent) {
           const previous = await workspaceFor(parent);
           const record = await load(path.join(previous, "picture.json")).catch(
-            () => null,
+            (error) => {
+              if (error.code === "ENOENT") return null;
+              throw error;
+            },
           );
           if (state.interruptedParent)
             requireThat(record?.key === cacheKey, "changed checkpoint");
@@ -436,6 +439,14 @@ export async function production(
               record.sha256,
             );
             state.reusedFrom = parent;
+            state.sourceRun = record.sourceRun ?? parent;
+            const chapters = await load(path.join(w, "output/chapters.json"));
+            const origin = await workspaceFor(state.sourceRun);
+            for (const chapter of chapters) {
+              containedFile(origin, chapter.source);
+              chapter.sourceRun = state.sourceRun;
+            }
+            await save(path.join(w, "output/chapters.json"), chapters);
           }
         }
         if (!video) {
@@ -454,11 +465,12 @@ export async function production(
             }
           }
           if (plan.engine !== "bloodshot")
-            video = (await renderProject({ workspace: w, assets, brief }))
+            video = (await renderProject({ workspace: w, assets, brief, plan }))
               .video;
         }
         const record = {
           key: cacheKey,
+          sourceRun: state.sourceRun ?? id,
           path: path.relative(w, video),
           sha256: await digestFile(video),
         };

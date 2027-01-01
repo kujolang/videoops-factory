@@ -280,3 +280,12 @@ test("CLI and MCP distinguish native and browser profiles", async () => {
   assert.equal(advertised.profiles.hyperframes.formats.length, 4);
   assert.equal(advertised.profiles.hybrid.plate, "opaque");
 });
+
+test("browser refuses drift between frozen plan and render input", async () => {
+  const { renderProject } = await import("../src/render.mjs");
+  const plan = await normalize(b);
+  await assert.rejects(
+    renderProject({ plan, brief: { ...b, title: b.title + " changed" }, assets: [] }),
+    /plan changed/,
+  );
+});

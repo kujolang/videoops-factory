@@ -46,6 +46,9 @@ if (process.argv[3] === "checkpoint-child") {
   const fresh = await production(brief, base, { parent, resume: true });
   const after = await load(path.join(fresh.workspace, "state.json"));
   assert.equal(after.reusedFrom, parent);
+  const chapters = await load(path.join(fresh.workspace, "output/chapters.json"));
+  assert.equal(chapters[0].sourceRun, parent);
+  await fs.access(path.join(runsRoot, parent, chapters[0].source));
   assert.equal(after.deadline, before.deadline);
   assert.equal(after.status, "REVIEW_INCOMPLETE");
   assert.deepEqual(before, await load(file));
