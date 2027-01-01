@@ -16,6 +16,10 @@ async function openRegular(file) {
 }
 
 export async function readText(file, maximum) {
+  return (await readBytes(file, maximum)).toString('utf8');
+}
+
+export async function readBytes(file, maximum) {
   const { handle, size } = await openRegular(file);
   try {
     if (size > maximum) throw new Error('File exceeds its byte limit');
@@ -26,7 +30,7 @@ export async function readText(file, maximum) {
       if (bytesRead === 0) throw new Error('File changed while reading');
       offset += bytesRead;
     }
-    return bytes.toString('utf8');
+    return bytes;
   } finally {
     await handle.close();
   }

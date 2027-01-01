@@ -1,11 +1,11 @@
-import { catalog } from "./catalog.mjs";
+import { roleContext } from "./catalog.mjs";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { command } from "./process.mjs";
 import { readText } from "./files.mjs";
-import { codexBinary, providerHome, deps } from "./settings.mjs";
+import { codexBinary, providerHome } from "./settings.mjs";
 
 function providerEnvironment() {
   const env = {
@@ -37,26 +37,8 @@ function providerEnvironment() {
   return env;
 }
 export async function propose(role, prompt, schema, workspace) {
-  const registry = await catalog();
-  const { skills } = registry.roles.find((r) => r.slug === role);
-  const guidance = (
-    await Promise.all(
-      skills.map((name) =>
-        readText(
-          path.join(deps, "kujo-skills/skills", name, "SKILL.md"),
-          65536,
-        ),
-      ),
-    )
-  ).join("\n");
-  const contract = await readText(
-    path.join(deps, "kujo-agents/videoops", role, "AGENT.md"),
-    256 * 1024,
-  );
-  const skill = await readText(
-    path.join(deps, "kujo-agents/videoops", role, "SKILL.md"),
-    256 * 1024,
-  );
+  const { registry, skills, guidance, contract, skill } =
+    await roleContext(role);
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "videoops-proposal-"));
   try {
     await fs.writeFile(path.join(tmp, "schema.json"), JSON.stringify(schema));
