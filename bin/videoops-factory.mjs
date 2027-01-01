@@ -20,14 +20,27 @@ async function main() {
   if (action === "replay" && args.length === 2) return runFactory(a, b);
   if (action === "plan" && args.length === 2)
     return legacyTimeline(await load(a), await load(b));
-  if (action === "catalog") return catalog();
+  if (action === "catalog" && !args.length) return catalog();
   if (action === "serve" && !args.length) {
     const { serve } = await import("../src/server.mjs");
     await serve();
     return;
   }
   if (action === "mcp" && !args.length) return mcp();
-  if (action === "init" && a) {
+  if (
+    action === "init" &&
+    a &&
+    b &&
+    (args.length === 2 || (args.length === 3 && c === "ollama"))
+  ) {
+    const exists = await fs.lstat(b).then(
+      () => true,
+      (error) => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      },
+    );
+    if (exists) throw Error("Output file already exists");
     const { brief, usage } = await intake(a, c);
     await fs.writeFile(b, JSON.stringify(brief, null, 2) + "\n", {
       mode: 0o600,
@@ -37,15 +50,16 @@ async function main() {
   }
   if (["validate", "plan", "dry-run"].includes(action) && args.length === 1) {
     const plan = await normalize(await load(a));
+    const authored = plan.schema === "kujo.videoops.brief/v2";
     return {
       plan,
-      effects: plan.frames
+      effects: authored
         ? ["local render", "local review ledger"]
         : ["Codex proposals", "local render", "local review ledger"],
       pixels:
         plan.width *
         plan.height *
-        (plan.frames ?? Math.ceil(plan.duration * plan.fps)),
+        (authored ? plan.frames : Math.ceil(plan.duration * plan.fps)),
     };
   }
   if (["run", "render"].includes(action) && args.length === 1) {
@@ -62,9 +76,9 @@ async function main() {
       parent: a,
       resume: true,
     });
-  if (action === "status") return status(a);
-  if (action === "cancel") return cancel(a);
-  if (action === "preview") {
+  if (action === "status" && args.length === 1) return status(a);
+  if (action === "cancel" && args.length === 1) return cancel(a);
+  if (action === "preview" && args.length === 1) {
     const state = await status(a);
     return {
       status: state.status,
@@ -73,7 +87,7 @@ async function main() {
         : null,
     };
   }
-  if (action === "review" && c === "--authorize-local") {
+  if (action === "review" && args.length === 3 && c === "--authorize-local") {
     const w = await workspaceFor(a);
     return canonical(
       w,
@@ -84,14 +98,15 @@ async function main() {
       "--authorize-local",
     );
   }
-  if (action === "promote" && b === "--authorize-local")
+  if (action === "promote" && args.length === 2 && b === "--authorize-local")
     return canonical(
       await workspaceFor(a),
       "review",
       "promote",
       "--authorize-local",
     );
-  if (action === "export" && c === "--redacted") return exportRun(a, b, true);
+  if (action === "export" && args.length === 3 && c === "--redacted")
+    return exportRun(a, b, true);
   if (action === "export" && args.length === 2) return exportRun(a, b);
   if (action === "verify" && args.length === 2) return verify(a, b);
   throw Error(

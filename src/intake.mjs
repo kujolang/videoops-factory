@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { readText } from "./files.mjs";
+import { readBytes } from "./files.mjs";
 import { requireThat, normalize, load } from "./plan.mjs";
 
 export async function intake(source, provider) {
@@ -15,31 +15,41 @@ export async function intake(source, provider) {
           : "request.md",
       )
     : source;
-  if (names.includes("producer-request.json")) {
+  const structured = names.includes("brief.json");
+  const hasReceipt = names.includes("producer-request.json");
+  const hasOriginal = names.includes("original-request.md");
+  const hasRequest = names.includes("request.md");
+  const bytes =
+    !structured || hasReceipt || hasOriginal || hasRequest
+      ? await readBytes(file, structured ? 12001 : 12000)
+      : null;
+  const request = bytes?.toString("utf8");
+  if (hasOriginal && hasRequest) {
+    const alternate = await readBytes(path.join(source, "request.md"), 12001);
+    requireThat(bytes.equals(alternate), "conflicting request files");
+  }
+  if (hasReceipt) {
     const receipt = await load(path.join(source, "producer-request.json"));
-    const original = await readText(file, 12001);
     requireThat(
       receipt.schema === "videoops.production-request/v1" &&
         receipt.fixture === false &&
         receipt.source_sha256 ===
-          createHash("sha256").update(original).digest("hex"),
+          createHash("sha256").update(bytes).digest("hex"),
       "request receipt",
     );
   }
-  if (names.includes("brief.json")) {
+  if (structured) {
     const supplied = await load(path.join(source, "brief.json"));
     await normalize(supplied);
     requireThat(!provider, "planner on structured input");
-    if (names.includes("original-request.md") || names.includes("request.md")) {
-      const full = await readText(file, 12001);
+    if (bytes) {
       requireThat(
-        [supplied.request, supplied.request + "\n"].includes(full),
+        [supplied.request, supplied.request + "\n"].includes(request),
         "conflicting intake",
       );
     }
     return { brief: supplied, usage: null };
   }
-  const request = await readText(file, 12000);
   requireThat(request.trim() && request.length <= 12000, "request");
   const b = {
     schema: "kujo.videoops.brief/v2",
@@ -57,12 +67,12 @@ export async function intake(source, provider) {
   if (provider === "ollama") {
     const model = "qwen3.5:4b";
     const endpoint = "http://127.0.0.1:11434/api/";
-    const tags = await (
-      await fetch(endpoint + "tags", {
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      })
-    ).json();
+    const listing = await fetch(endpoint + "tags", {
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    requireThat(listing.ok, "local model listing");
+    const tags = await listing.json();
     requireThat(
       tags.models.some(
         (m) => m.name === model && m.size > 1000000000 && !m.remote_model,
@@ -101,6 +111,10 @@ export async function intake(source, provider) {
     });
     requireThat(r.ok, "local planning response");
     const data = await r.json();
+    requireThat(
+      data.done === true && data.done_reason !== "length" && !data.error,
+      "incomplete local proposal",
+    );
     const obj = JSON.parse(data.response);
     requireThat(
       Object.keys(obj).length === 1 &&
