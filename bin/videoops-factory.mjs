@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { profiles } from "../src/profiles.mjs";
 import { mediaOperation } from "../src/media.mjs";
 import { catalog } from "../src/catalog.mjs";
 import path from "node:path";
@@ -14,6 +15,7 @@ import { containedFile } from "../src/contracts.mjs";
 const [action, ...args] = process.argv.slice(2);
 const [a, b, c] = args;
 async function main() {
+  if (action === "profiles" && !args.length) return profiles();
   if (action === "media") return mediaOperation(args);
   if (action === "replay" && args.length === 2) return runFactory(a, b);
   if (action === "plan" && args.length === 2)
@@ -93,7 +95,7 @@ async function main() {
   if (action === "export" && args.length === 2) return exportRun(a, b);
   if (action === "verify" && args.length === 2) return verify(a, b);
   throw Error(
-    "Usage: factory init REQUEST FILE [ollama] | validate/plan/dry-run/run/render FILE | serve | mcp | status/preview/cancel ID | resume/revise ID FILE | review ID DECISION --authorize-local | promote ID --authorize-local | export ID DIR | verify DIR SHA256",
+    "Usage: factory profiles | catalog | media PROJECT OPERATION | replay BRIEF PLAN | init REQUEST FILE [ollama] | validate/plan/dry-run/run/render FILE | serve | mcp | status/preview/cancel ID | resume/revise ID FILE | review ID DECISION --authorize-local | promote ID --authorize-local | export ID DIR | verify DIR SHA256",
   );
 }
 try {

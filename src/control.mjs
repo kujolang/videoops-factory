@@ -1,8 +1,9 @@
+import {profiles} from "./profiles.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { canonical, workspaceFor } from "./production.mjs";
 import { containedFile } from "./contracts.mjs";
-import { load, formats, requireThat } from "./plan.mjs";
+import { load, requireThat } from "./plan.mjs";
 
 export async function status(id) {
   const w = await workspaceFor(id);
@@ -31,11 +32,7 @@ export async function cancel(id) {
   return { id, requested: true };
 }
 export async function message({ method, params }) {
-  const info = {
-    formats,
-    engines: ["auto", "hyperframes", "bloodshot", "hybrid"],
-    fps: [24, 30],
-  };
+  const info = profiles();
   const serverInfo = { name: "videoops-factory", version: "1.0.0" };
   if (method === "initialize")
     return {

@@ -264,3 +264,19 @@ test("review history stops at three failed candidates and rejects unchanged retr
   assert.throws(() => recordFailure(failures, "third"), /three failed/);
   assert.throws(() => recordFailure(failures, "first"), /unchanged/);
 });
+
+test("CLI and MCP distinguish native and browser profiles", async () => {
+  const { out } = await command(process.execPath, [
+    "bin/videoops-factory.mjs",
+    "profiles",
+  ]);
+  const { contents } = await message({
+    method: "resources/read",
+    params: { uri: "videoops://profiles" },
+  });
+  const advertised = JSON.parse(out);
+  assert.deepEqual(JSON.parse(contents[0].text), advertised);
+  assert.deepEqual(advertised.profiles.bloodshot.formats, ["16:9"]);
+  assert.equal(advertised.profiles.hyperframes.formats.length, 4);
+  assert.equal(advertised.profiles.hybrid.plate, "opaque");
+});
