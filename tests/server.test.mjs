@@ -172,3 +172,35 @@ test('read-only viewer serves exact artifacts and confines run paths', async t =
     await fs.rm(workspace, { recursive: true, force: true });
   }
 });
+
+test('Floor invalidates changed review records and never projects another candidate', async t => {
+  const id = 'ledger-' + randomUUID();
+  const dir = path.join(root, '.runtime/runs', id);
+  const runtime = path.join(dir, 'review/runtime');
+  await fs.mkdir(runtime, { recursive: true });
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const sha256 = 'a'.repeat(64), output = 'output/candidate.mp4';
+  const state = { id, finishedAt: 'fixture', output, sha256, planHash: 'plan' };
+  await fs.writeFile(path.join(dir, 'state.json'), JSON.stringify(state));
+  const server = await serve({ port: 0 });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const detail = headers => request(server.address().port, '/api/runs/' + id, { headers });
+  const review = result => JSON.parse(result.body).state.recordedReview;
+  assert.deepEqual(review(await detail()), { unavailable: true });
+  const active = {path:output,sha256,mandatory_capabilities:['visual_playback','audio_listening']};
+  const decision = {candidate_sha256:sha256,technical:'PASS',perceptual:'PASS',reviewer:{capabilities_exercised:['visual_playback']}};
+  const write = () => fs.writeFile(path.join(runtime,'ledger.json'),JSON.stringify({active, decisions:[{decision}]}));
+  await write();
+  const initial = await detail();
+  assert.equal(review(initial).perceptual, 'REVIEW_INCOMPLETE');
+  const headers = { 'If-None-Match': initial.headers.etag };
+  assert.equal((await detail(headers)).status,304);
+  decision.technical='FAIL';
+  await write();
+  assert.equal(review(await detail(headers)).technical,'FAIL');
+  for (const changed of [{sha256:'b'.repeat(64)}, {sha256,path:'output/other.mp4'}]) {
+    Object.assign(active,changed);
+    await write();
+    assert.deepEqual(review(await detail()),{unavailable:true});
+  }
+});

@@ -83,6 +83,32 @@ function parseState(raw, id) {
   return { ...state, id };
 }
 
+// The Floor displays recorded decisions only. Canonical status rechecks the
+// candidate and review evidence before any promotion.
+async function recordedReview(id, state) {
+  const unavailable = { unavailable: true };
+  try {
+    const read = async relative => JSON.parse(await readFile(RUNS, id + '/' + relative, stateLimit));
+    const { active, decisions } = await read('review/runtime/ledger.json');
+    const expected = state.planHash ? state.sha256 : (await read('output/metadata.json')).sha256;
+    if (active.path !== state.output || !/^[a-f0-9]{64}$/.test(expected) || active.sha256 !== expected) return unavailable;
+    const current = decisions.map(record => record.decision).filter(d => d.candidate_sha256 === expected);
+    const technical = current.findLast(d => d.technical !== 'NOT_REVIEWED')?.technical ?? 'NOT_REVIEWED';
+    const playback = current.findLast(d => d.perceptual !== 'NOT_REVIEWED');
+    let perceptual = playback?.perceptual ?? 'NOT_REVIEWED';
+    if (!['PASS', 'FAIL', 'NOT_REVIEWED'].includes(technical) ||
+        !['PASS', 'FAIL', 'NOT_REVIEWED', 'REVIEW_INCOMPLETE'].includes(perceptual)) return unavailable;
+    if (perceptual === 'PASS' && !active.mandatory_capabilities.every(
+      capability => playback.reviewer.capabilities_exercised.includes(capability)
+    )) perceptual = 'REVIEW_INCOMPLETE';
+    return { sha256: expected, technical, perceptual };
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.status || error instanceof SyntaxError || error instanceof TypeError)
+      return unavailable;
+    throw error;
+  }
+}
+
 async function readState(id) {
   return parseState(await readFile(RUNS, `${id}/state.json`, stateLimit), id);
 }
@@ -195,16 +221,8 @@ export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
           if (error.code === 'ENOENT') return Buffer.alloc(0);
           throw error;
         });
-        if(state.output&&state.finishedAt){
-          const ledger=await readFile(RUNS, id+'/review/runtime/ledger.json',stateLimit).catch(()=>null);
-          if(ledger){
-            // Read-only projection. Only the CLI rehashes evidence and can promote.
-            try{
-              const {active,decisions}=JSON.parse(ledger);
-              const latest=decisions.map(d=>d.decision).filter(d=>d.candidate_sha256===active.sha256);
-              state.recordedReview={sha256:active.sha256,technical:latest.findLast(d=>d.technical!=='NOT_REVIEWED')?.technical,perceptual:latest.findLast(d=>d.perceptual!=='NOT_REVIEWED')?.perceptual};
-            }catch{state.recordedReview={unavailable:true}}
-          }
+        if (state.output && state.finishedAt) {
+          state.recordedReview = await recordedReview(id, state);
         }
         const revision = createHash('sha256').update(`videoops-detail-v1\0${id}\0${rawState.length}\0`)
           .update(rawState).update(JSON.stringify(state.recordedReview??null)).update(log).digest('hex');
