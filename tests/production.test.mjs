@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { normalize, load, captions, formats } from "../src/plan.mjs";
+import { film } from "../src/bloodshot.mjs";
+import { compileStoryboard } from "../src/template.mjs";
+import { samples } from "../src/quality.mjs";
+import { message } from "../src/control.mjs";
+import { command } from "../src/process.mjs";
+import { verify, digest } from "../scripts/verify-bundle.mjs";
+import { intake } from "../src/intake.mjs";
+const b = await load("examples/tide.json");
+test("four formats, both rates and contiguous rational cuts", async () => {
+  for (const format of Object.keys(formats))
+    for (const fps of [24, 30]) {
+      const p = await normalize({
+        ...b,
+        format,
+        fps,
+        scenes: [
+          { headline: "Uno", frames: fps, caption: "Uno" },
+          { headline: "Dos", frames: fps * 2, caption: "Dos" },
+        ],
+      });
+      assert.deepEqual([p.width, p.height], formats[format]);
+      assert.equal(p.duration, 3);
+      assert.equal(p.scenes[1].first, p.scenes[0].end);
+      assert.deepEqual(samples(p), [
+        0,
+        fps / 2,
+        fps - 1,
+        fps,
+        2 * fps,
+        3 * fps - 1,
+      ]);
+      assert.match(captions(p).srt, /00:00:01,000 --> 00:00:03,000/);
+      assert.match(captions(p).vtt, /WEBVTT/);
+    }
+});
+test("refuse unknown effects, profiles, absent rights and excessive resources", async () => {
+  for (const delta of [
+    { engine: "shell" },
+    { fps: 0 },
+    { pack: "../x" },
+    { scenes: [] },
+    { scenes: [{ headline: "ok", frames: 5000 }] },
+    { generate: true },
+    { narration: "a" },
+    { assets: [{ id: "a", kind: "video", file: "x.mp4" }] },
+    { scenes: [{ headline: "hi", frames: 24, caption: "a".repeat(21) }] },
+  ])
+    await assert.rejects(normalize({ ...b, ...delta }));
+});
+test("native source and hybrid plate have distinct authored scopes", async () => {
+  const p = await normalize({ ...b, engine: "bloodshot" });
+  assert.match(film(p), /Follow the tide/);
+  assert.doesNotMatch(film(p, true), /Follow the tide/);
+  for (const headline of ["$x", 'X"', "\\", "<script>"])
+    await assert.rejects(
+      normalize({
+        ...b,
+        engine: "bloodshot",
+        scenes: [{ headline, frames: 72 }],
+      }),
+    );
+  await assert.rejects(normalize({ ...b, engine: "hybrid", format: "1:1" }));
+});
+test("user copy stays inert and a client pack has no first party bumper", async () => {
+  const p = await normalize({
+    ...b,
+    scenes: [{ headline: "</span><script>boom()", frames: 48 }],
+  });
+  const html = compileStoryboard(p, [])["index.html"];
+  assert.doesNotMatch(html, /<script>boom|kujolang.ai|kujo-logo/);
+  assert.match(html, /&lt;script&gt;/);
+});
+test("bounded read-only protocol and denial of unknown operations", async () => {
+  const tools = await message({ method: "tools/list" });
+  assert.deepEqual(
+    tools.tools.map((t) => t.name),
+    ["status", "storyboard", "evidence"],
+  );
+  for (const name of ["promote", "status"])
+    await assert.rejects(
+      message({
+        method: "tools/call",
+        params: { name, arguments: { id: "../private" } },
+      }),
+    );
+});
+test("process cancellation terminates a running command", async () => {
+  const c = new AbortController();
+  const task = command(process.execPath, ["-e", "setTimeout(()=>{},20000)"], {
+    signal: c.signal,
+  });
+  setTimeout(() => c.abort(), 60);
+  await assert.rejects(task, /Cancelled/);
+});
+test("standalone integrity accepts failure evidence and refuses substitutions", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "videoops-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const files = [];
+  for (const name of ["state.json", "events.jsonl"]) {
+    const f = path.join(dir, name);
+    await fs.writeFile(f, "{}");
+    files.push({ path: name, sha256: await digest(f) });
+  }
+  const m = path.join(dir, "manifest.json");
+  await fs.writeFile(m, JSON.stringify({ version: 1, files }));
+  const expected = await digest(m);
+  assert.equal((await verify(dir, expected)).integrity, true);
+  await fs.writeFile(path.join(dir, "state.json"), "changed");
+  await assert.rejects(verify(dir, expected));
+  await fs.writeFile(m, "{}");
+  await assert.rejects(verify(dir, expected));
+  await fs.writeFile(path.join(dir, "request.md"), "First line\nSecond line");
+  assert.equal((await intake(dir)).brief.scenes.length, 2);
+});

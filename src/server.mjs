@@ -11,7 +11,7 @@ const loopback = new Set(['127.0.0.1', '[::1]', 'localhost']);
 const stateLimit = 1024 * 1024;
 const eventLimit = 8 * 1024 * 1024;
 const summaryCacheLimit = 512;
-const types = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.otf': 'font/otf', '.ttf': 'font/ttf', '.json': 'application/json', '.jsonl': 'text/plain; charset=utf-8' };
+const types = { '.vtt':'text/vtt', '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.otf': 'font/otf', '.ttf': 'font/ttf', '.json': 'application/json', '.jsonl': 'text/plain; charset=utf-8' };
 
 async function checkRoot(root) {
   const rootRelative = path.relative(ROOT, root);
@@ -195,8 +195,19 @@ export async function serve({ port = 4381, host = '127.0.0.1' } = {}) {
           if (error.code === 'ENOENT') return Buffer.alloc(0);
           throw error;
         });
+        if(state.output&&state.finishedAt){
+          const ledger=await readFile(RUNS, id+'/review/runtime/ledger.json',stateLimit).catch(()=>null);
+          if(ledger){
+            // Read-only projection. Only the CLI rehashes evidence and can promote.
+            try{
+              const {active,decisions}=JSON.parse(ledger);
+              const latest=decisions.map(d=>d.decision).filter(d=>d.candidate_sha256===active.sha256);
+              state.recordedReview={sha256:active.sha256,technical:latest.findLast(d=>d.technical!=='NOT_REVIEWED')?.technical,perceptual:latest.findLast(d=>d.perceptual!=='NOT_REVIEWED')?.perceptual};
+            }catch{state.recordedReview={unavailable:true}}
+          }
+        }
         const revision = createHash('sha256').update(`videoops-detail-v1\0${id}\0${rawState.length}\0`)
-          .update(rawState).update(log).digest('hex');
+          .update(rawState).update(JSON.stringify(state.recordedReview??null)).update(log).digest('hex');
         const tag = `"${revision}"`;
         const condition = req.headers['if-none-match']?.trim();
         // Parse quoted tags together so commas inside opaque values are data.
