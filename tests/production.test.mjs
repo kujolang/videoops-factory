@@ -256,3 +256,11 @@ test("local media cannot name a host and only the authorized provider path gets 
     else process.env.ELEVENLABS_API_KEY = before;
   }
 });
+
+test("review history stops at three failed candidates and rejects unchanged retries", async () => {
+  const { recordFailure } = await import("../src/production.mjs");
+  const failures = recordFailure(recordFailure([], "first"), "second");
+  assert.deepEqual(failures, ["first", "second"]);
+  assert.throws(() => recordFailure(failures, "third"), /three failed/);
+  assert.throws(() => recordFailure(failures, "first"), /unchanged/);
+});

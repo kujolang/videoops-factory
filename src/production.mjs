@@ -129,6 +129,13 @@ async function stageAssets(w, plan, base) {
   await save(path.join(w, "assets/registry.json"), registry);
   return registry;
 }
+export function recordFailure(history, candidate) {
+  requireThat(!history.includes(candidate), "unchanged rejected candidate");
+  const failures = [...history, candidate];
+  requireThat(failures.length < 3, "three failed review cycles");
+  return failures;
+}
+
 export async function production(
   brief,
   base,
@@ -294,12 +301,9 @@ export async function production(
             "revision lineage",
           );
           if (review.state === "REVISION_REQUIRED") {
-            state.failedCandidates = [
-              ...new Set([...state.failedCandidates, prior.sha256]),
-            ];
-            requireThat(
-              state.failedCandidates.length < 3,
-              "three failed review cycles",
+            state.failedCandidates = recordFailure(
+              state.failedCandidates,
+              prior.sha256,
             );
             const ledger = await load(
               containedFile(previous, "review/runtime/ledger.json"),
