@@ -120,6 +120,7 @@ check(
   () => {
     raw = fs.readFileSync(path.join(root, "sources.lock.json"));
     lock = JSON.parse(raw);
+    lock.repositories["kujo-skills"] = JSON.parse(fs.readFileSync(path.join(root, "skills.lock.json")));
     if (lock.schema !== "kujo.videoops-factory.sources/v1")
       throw Error("Unsupported lock");
     return createHash("sha256").update(raw).digest("hex");

@@ -35,6 +35,7 @@ const run = (bin, args, cwd = root) => {
 const raw = fs.readFileSync(path.join(root, "sources.lock.json"));
 const lock = JSON.parse(raw),
   lockHash = createHash("sha256").update(raw).digest("hex");
+lock.repositories["kujo-skills"] = JSON.parse(fs.readFileSync(path.join(root, "skills.lock.json")));
 if (lock.schema !== "kujo.videoops-factory.sources/v1")
   throw Error("Unsupported source lock.");
 for (const [name, source] of Object.entries(lock.repositories)) {
