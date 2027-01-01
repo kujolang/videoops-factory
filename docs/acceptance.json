@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "fingerprint": "8f822cab043125496f283a29660547f686a748c437fee6495353d8e461087598",
+  "fingerprint": "7b0cf5d57bf27bff3637c81a312fd29b08d4e1364ec26dbafb3877cd0bbbd03e",
   "criteria": [
     {
       "id": 1,
@@ -69,7 +69,7 @@
       "name": "Editable browser production",
       "owner": "Editor",
       "command": "node bin/videoops-factory.mjs run examples/tide.json",
-      "evidence": "Browser checks, editable HTML, preview, rendered frames and full decode.",
+      "evidence": "Browser checks, editable HTML, preview, rendered frames and full decode. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "65dab1f",
       "runs": [
@@ -198,7 +198,7 @@
       "name": "Recovery and resource limits",
       "owner": "Operator",
       "command": "node scripts/qualify-recovery.mjs",
-      "evidence": "Cancellation and SIGKILL at technical handoff. Injected low disk refused. Child reused validated picture and deadline. Active worker loss requires operator inspection.",
+      "evidence": "Cancellation and SIGKILL at technical handoff. Injected low disk refused. Child reused validated picture and deadline. Active worker loss requires operator inspection. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "847ae81",
       "runs": [
@@ -214,7 +214,7 @@
       "name": "Standalone evidence",
       "owner": "Operator",
       "command": "node --test tests/production.test.mjs",
-      "evidence": "Real success and failure bundles verified offline under network denial. Tamper tests passed.",
+      "evidence": "Real success and failure bundles verified offline under network denial. Tamper tests passed. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "65dab1f",
       "runs": [
@@ -229,7 +229,7 @@
       "name": "Operator interfaces",
       "owner": "Operator",
       "command": "node scripts/qualify-floor.mjs ID",
-      "evidence": "Use CHROME and a captioned ID. Chrome mobile/desktop, SDK 1.32.2 stdio client and CLI agree on pending review.",
+      "evidence": "Use CHROME and a captioned ID. Chrome mobile/desktop, SDK 1.32.2 stdio client and CLI agree on pending review. See docs/audits/repository-hardening.md for rechecks on 6ceb986.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "8542663",
       "runs": [
