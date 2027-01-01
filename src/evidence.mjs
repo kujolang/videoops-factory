@@ -9,22 +9,35 @@ export async function exportRun(id, dir, redacted = false) {
   const w = await workspaceFor(id);
   const state = await load(containedFile(w, "state.json"));
   requireThat(state.finishedAt, "unfinished export");
+  const current =
+    state.output && !["BLOCKED", "CANCELLED"].includes(state.status)
+      ? await canonical(w, "review", "status")
+      : null;
+  if (current)
+    requireThat(
+      current.state !== "BLOCKED" &&
+        current.candidate?.sha256 &&
+        current.candidate.path === state.output &&
+        (!state.sha256 || state.sha256 === current.candidate.sha256) &&
+        ["output/candidate.mp4", "output/draft.mp4"].includes(state.output),
+      "review record",
+    );
   const files = [];
   await fs.mkdir(dir, { mode: 0o700 });
-  const add = async (relative) => {
+  const add = async (relative, expected) => {
     const source = containedFile(w, relative);
     const dest = path.join(dir, relative);
     await fs.mkdir(path.dirname(dest), { recursive: true });
-    const sha256 = await digestFile(source);
+    const sha256 = expected ?? (await digestFile(source));
     await copyVerifiedAsset(source, dest, sha256);
     files.push({ path: relative, sha256 });
   };
   if (redacted) {
     const projection = {
-      status: state.status,
+      status: current?.state ?? state.status,
       elapsedMs: state.elapsedMs,
       planHash: state.planHash,
-      sha256: state.sha256,
+      sha256: current?.candidate.sha256 ?? state.sha256,
     };
     await save(path.join(dir, "state.json"), projection);
     await fs.writeFile(
@@ -84,23 +97,21 @@ export async function exportRun(id, dir, redacted = false) {
     }
   }
   let candidate = null;
-  if (state.output && state.status !== "BLOCKED") {
-    const current = await canonical(w, "review", "status");
-    requireThat(
-      current.candidate?.sha256 &&
-        ["output/candidate.mp4", "output/draft.mp4"].includes(state.output),
-      "review record",
-    );
+  if (current) {
     if (state.planHash) {
       const report = await load(
         containedFile(w, "review/evidence/delivery.json"),
       );
-      for (const { file } of report.frames) {
+      for (const { file, sha256 } of report.frames) {
         requireThat(/^sample-\d{3}\.jpg$/.test(file), "review frame");
-        await add("review/evidence/" + file);
+        await add("review/evidence/" + file, sha256);
       }
+    } else {
+      const plan = await load(containedFile(w, "planning/plan.json"));
+      for (const index of plan.scenes.keys())
+        await add("review/evidence/shot-" + (index + 1) + ".jpg");
     }
-    await add(state.output);
+    await add(state.output, current.candidate.sha256);
     await add("review/runtime/ledger.json");
     candidate = { path: state.output, sha256: current.candidate.sha256 };
   }

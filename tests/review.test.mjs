@@ -254,3 +254,42 @@ test(
     );
   },
 );
+
+test(
+  "redacted export follows later canonical rejection without copying private evidence",
+  options,
+  async (t) => {
+    const { exportRun } = await import("../src/evidence.mjs");
+    const { runsRoot } = await import("../src/settings.mjs");
+    const f = fixture(t);
+    const failure = f.decision("export-defect", "FAIL");
+    failure.reviewer.capabilities_exercised.push(
+      "visual_playback",
+      "audio_listening",
+    );
+    failure.defects = [
+      { gate: "perceptual", description: "00:01.000 HIGH — move the title." },
+    ];
+    assert.equal(f.record(failure).state, "REVISION_REQUIRED");
+    fs.mkdirSync(runsRoot, { recursive: true });
+    const w = fs.mkdtempSync(path.join(runsRoot, "export-"));
+    t.after(() => fs.rmSync(w, { recursive: true, force: true }));
+    fs.cpSync(f.workspace, w, { recursive: true });
+    fs.writeFileSync(
+      path.join(w, "state.json"),
+      JSON.stringify({
+        status: "REVIEW_INCOMPLETE",
+        finishedAt: "fixture",
+        output: "output/draft.mp4",
+        stages: [],
+      }),
+    );
+    const dest = path.join(f.workspace, "summary");
+    const receipt = await exportRun(path.basename(w), dest, true);
+    assert.equal(receipt.files, 2);
+    assert.equal(receipt.candidate, null);
+    const state = JSON.parse(fs.readFileSync(path.join(dest, "state.json")));
+    assert.equal(state.status, "REVISION_REQUIRED");
+    assert.equal(state.sha256, f.submitted.candidate.sha256);
+  },
+);

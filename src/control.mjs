@@ -1,4 +1,4 @@
-import {profiles} from "./profiles.mjs";
+import { profiles } from "./profiles.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { canonical, workspaceFor } from "./production.mjs";
@@ -32,7 +32,6 @@ export async function cancel(id) {
   return { id, requested: true };
 }
 export async function message({ method, params }) {
-  const info = profiles();
   const serverInfo = { name: "videoops-factory", version: "1.0.0" };
   if (method === "initialize")
     return {
@@ -57,7 +56,7 @@ export async function message({ method, params }) {
         {
           uri: params.uri,
           mimeType: "application/json",
-          text: JSON.stringify(info),
+          text: JSON.stringify(profiles()),
         },
       ],
     };
@@ -69,26 +68,63 @@ export async function message({ method, params }) {
         description: "Read VideoOps " + name,
         inputSchema: {
           type: "object",
-          properties: { id: { type: "string" } },
+          properties: {
+            id: { type: "string" },
+            ...(name === "evidence"
+              ? {
+                  summary: {
+                    type: "boolean",
+                    description: "Return counts and audio metrics only",
+                  },
+                }
+              : {}),
+          },
           required: ["id"],
           additionalProperties: false,
         },
       })),
     };
   if (method === "tools/call" && names.includes(params.name)) {
-    const id = params.arguments.id;
-    const w = await workspaceFor(id);
-    const data =
-      params.name === "status"
-        ? await status(id)
-        : await load(
-            containedFile(
-              w,
-              params.name === "storyboard"
-                ? "planning/plan.json"
-                : "review/evidence/delivery.json",
-            ),
-          );
+    const { id, summary = false, ...extra } = params.arguments;
+    requireThat(
+      typeof summary === "boolean" &&
+        (!Object.hasOwn(params.arguments, "summary") ||
+          params.name === "evidence") &&
+        !Object.keys(extra).length,
+      "tool arguments",
+    );
+    let data;
+    if (params.name === "status") data = await status(id);
+    else {
+      const w = await workspaceFor(id);
+      const read = (name) => load(containedFile(w, name));
+      if (params.name === "storyboard") data = await read("planning/plan.json");
+      else {
+        const state = await read("state.json");
+        const authored = Boolean(state.planHash);
+        const report = await read(
+          authored
+            ? "review/evidence/delivery.json"
+            : "review/evidence/technical-checks.json",
+        );
+        data = summary
+          ? {
+              source: authored ? "delivery" : "technical-checks",
+              semanticApproval: report.semanticApproval,
+              ...(authored
+                ? {
+                    samples: report.frames.length,
+                    warnings: report.warnings.length,
+                    audio: report.audio,
+                  }
+                : {
+                    commands: report.commands.length,
+                    failed: report.commands.filter((c) => c.code !== 0).length,
+                  }),
+            }
+          : report;
+      }
+    }
     return { content: [{ type: "text", text: JSON.stringify(data) }] };
   }
   throw Error("Unsupported method");

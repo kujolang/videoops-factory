@@ -49,29 +49,45 @@ export async function verify(dir, expected) {
     entries.set(item.path, item.sha256);
   }
   assert(entries.has("state.json") && entries.has("events.jsonl"));
+  const readEntry = async (name) => {
+    assert(entries.has(name), "Missing " + name);
+    return JSON.parse(await fs.readFile(path.join(dir, name), "utf8"));
+  };
+  const state = await readEntry("state.json");
+  if (manifest.id) assert.equal(state.id, manifest.id, "Run ID mismatch");
+  if (state.output && !["BLOCKED", "CANCELLED"].includes(state.status))
+    assert(manifest.candidate, "Missing candidate");
   if (manifest.candidate) {
+    const { path: output, sha256 } = manifest.candidate;
+    assert.equal(state.output, output, "State output mismatch");
+    assert(/^[a-f0-9]{64}$/.test(sha256), "Invalid candidate digest");
+    if (state.planHash)
+      assert.equal(state.sha256, sha256, "State digest mismatch");
+    const metadata = await readEntry(
+      state.planHash ? "output/delivery.json" : "output/metadata.json",
+    );
+    assert.equal(metadata.sha256, sha256, "Delivery digest mismatch");
+    const decision = await readEntry("review/decision.json");
+    assert.equal(decision.candidate_sha256, sha256, "Decision digest mismatch");
+    for (const name of decision.evidence)
+      assert(entries.has(name), "Missing evidence " + name);
     assert.equal(
       entries.get(manifest.candidate.path),
       manifest.candidate.sha256,
     );
-    assert(entries.has("review/runtime/ledger.json"));
-    const ledger = JSON.parse(
-      await fs.readFile(path.join(dir, "review/runtime/ledger.json"), "utf8"),
-    );
+    const ledger = await readEntry("review/runtime/ledger.json");
     assert.equal(ledger.active.sha256, manifest.candidate.sha256);
     assert.equal(ledger.active.path, manifest.candidate.path);
-    if (entries.has("review/evidence/delivery.json")) {
-      const report = JSON.parse(
-        await fs.readFile(
-          path.join(dir, "review/evidence/delivery.json"),
-          "utf8",
-        ),
-      );
-      for (const sample of report.frames)
+    if (state.planHash) {
+      const report = await readEntry("review/evidence/delivery.json");
+      assert(report.frames.length > 0, "Missing delivery samples");
+      for (const sample of report.frames) {
+        assert(/^[a-f0-9]{64}$/.test(sample.sha256), "Invalid sample digest");
         assert.equal(
           entries.get("review/evidence/" + sample.file),
           sample.sha256,
         );
+      }
     }
   }
   return {
