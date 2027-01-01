@@ -66,7 +66,7 @@ Compare three matching candidates locally with `node scripts/compare.mjs compari
 
 ## Operate and recover
 
-Replace ID with the emitted run ID. Preview URLs require the local Floor. Resume accepts a finished cancelled or blocked authored attempt, the unchanged original input and its original deadline. It also accepts a dead local controller at the technical handoff if no queue owner, review ledger or cancellation request exists and the completed picture still matches. Do not reclaim a live worker. It makes a new workspace and rechecks assets. It can reuse a verified completed picture. A user revision starts from a submitted candidate and may change the brief. Changes to the sidecar captions or voice can reuse a matching picture. A changed picture requires a new render. Reused work links to its source workspace. Keep the parent for editable source. Each output goes through fresh delivery checks and a new review ledger.
+Replace ID with the emitted run ID. Preview URLs require the local Floor. Resume accepts a finished cancelled or blocked authored attempt, the unchanged original input and its original deadline. It also accepts a dead local controller at the technical handoff if no queue owner, review ledger or cancellation request exists and the completed picture still matches. Do not reclaim a live worker. It makes a new workspace and rechecks assets. It can reuse a verified completed picture. A user revision starts from a submitted candidate and may change the brief. Changes to the sidecar captions or voice can reuse a matching picture. A changed picture requires a new render. Reused work links to its source workspace. Keep the parent and original production. When chapters include sourceRun, resolve their source relative to that original workspace. The authored browser project only stages referenced picture assets. Narration stays in the run assets directory for the final mux. Each output goes through fresh delivery checks and a new review ledger.
 
 ```sh
 node bin/videoops-factory.mjs status ID
@@ -87,7 +87,7 @@ node bin/videoops-factory.mjs review ID review/human-decision.json --authorize-l
 node bin/videoops-factory.mjs promote ID --authorize-local
 ```
 
-A private full export can include client media, text, paths, evidence, receipts and reviewer identity. Before sharing, check every file and its rights. Use a fresh destination. Retain the returned manifest SHA-256 independently. The redacted option only includes selected operational data and hashes. It omits the video, raw events, brief and review decision. Neither mode grants approval. The standalone verifier checks listed bytes and candidate linkage. It cannot attest execution, clear rights, or guarantee an exact rerender.
+A private full export can include client media, text, paths, evidence, receipts and reviewer identity. Before sharing, check every file and its rights. Use a fresh destination. Retain the returned manifest SHA-256 independently. Both export modes consult the current canonical ledger for a completed candidate. Keep the canonical CLI installed. The full bundle preserves the historical state snapshot and ledger separately. The redacted option only includes selected operational data and hashes. It omits the video, raw events, brief and review decision. Neither mode grants approval. The standalone verifier checks listed bytes and candidate linkage. It cannot attest execution, clear rights, or guarantee an exact rerender.
 
 ```sh
 node bin/videoops-factory.mjs export ID private-bundle
@@ -95,7 +95,7 @@ node bin/videoops-factory.mjs export ID summary-bundle --redacted
 node scripts/verify-bundle.mjs private-bundle EXPECTED_SHA256
 ```
 
-Configure a local MCP client to run node with the absolute path to bin/videoops-factory.mjs and the argument mcp. The server exposes videoops://profiles plus status, storyboard and evidence tools keyed by run ID. Run only in a trusted client because storyboards can reveal private copy. Use the [operator skill](../skills/videoops-factory/SKILL.md) for a file-capable agent.
+Configure a local MCP client to run node with the absolute path to bin/videoops-factory.mjs and the argument mcp. The server exposes videoops://profiles plus status, storyboard and evidence tools keyed by run ID. For the evidence tool pass summary set to true to receive counts and audio metrics first. Omit it for the full delivery report or legacy technical checks. Use status for the current review decision. Run only in a trusted client because storyboards can reveal private copy. Use the [operator skill](../skills/videoops-factory/SKILL.md) for a file-capable agent.
 
 ## Import and provider controls
 
