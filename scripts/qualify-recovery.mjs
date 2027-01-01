@@ -21,17 +21,26 @@ if (process.argv[3] === "checkpoint-child") {
   };
   await production(brief, base);
 } else {
+  const existing = new Set(
+    await fs.readdir(runsRoot).catch((err) => {
+      if (err.code === "ENOENT") return [];
+      throw err;
+    }),
+  );
   const child = spawnSync(
     process.execPath,
     [fileURLToPath(import.meta.url), brief.id, "checkpoint-child"],
     { stdio: "inherit" },
   );
   assert.equal(child.signal, "SIGKILL");
-  const [parent] = (await fs.readdir(runsRoot)).filter((n) =>
-    n.startsWith(brief.id + "-"),
+  const matches = (await fs.readdir(runsRoot)).filter(
+    (n) => !existing.has(n) && n.startsWith(brief.id + "-"),
   );
+  assert.equal(matches.length, 1, "Expected one new fixture workspace");
+  const [parent] = matches;
   const file = path.join(runsRoot, parent, "state.json");
   const before = await load(file);
+  assert.equal(before.pid, child.pid);
   assert.equal(before.stage, "technical");
   const statfs = fs.statfs;
   try {
@@ -46,7 +55,9 @@ if (process.argv[3] === "checkpoint-child") {
   const fresh = await production(brief, base, { parent, resume: true });
   const after = await load(path.join(fresh.workspace, "state.json"));
   assert.equal(after.reusedFrom, parent);
-  const chapters = await load(path.join(fresh.workspace, "output/chapters.json"));
+  const chapters = await load(
+    path.join(fresh.workspace, "output/chapters.json"),
+  );
   assert.equal(chapters[0].sourceRun, parent);
   await fs.access(path.join(runsRoot, parent, chapters[0].source));
   assert.equal(after.deadline, before.deadline);

@@ -285,7 +285,39 @@ test("browser refuses drift between frozen plan and render input", async () => {
   const { renderProject } = await import("../src/render.mjs");
   const plan = await normalize(b);
   await assert.rejects(
-    renderProject({ plan, brief: { ...b, title: b.title + " changed" }, assets: [] }),
+    renderProject({
+      plan,
+      brief: { ...b, title: b.title + " changed" },
+      assets: [],
+    }),
     /plan changed/,
   );
+});
+
+test("failed intake cannot start a fresh continuation chain", async () => {
+  const { resumeDeadline } = await import("../src/production.mjs");
+  const prior = {
+    id: "prior",
+    parent: "root",
+    status: "BLOCKED",
+    planHash: "same",
+    deadline: 1234,
+    stages: [{ role: "intake", status: "failed" }],
+  };
+  const check = (state) => resumeDeadline(state, "prior", "same");
+  assert.throws(() => check(prior), /original parent/);
+  assert.equal(check({ ...prior, parent: null }), 1234);
+  const admitted = {
+    ...prior,
+    stages: [{ role: "intake", status: "completed" }],
+  };
+  assert.equal(check(admitted), 1234);
+  for (const change of [
+    { output: "output/candidate.mp4" },
+    { sha256: "set" },
+    { planHash: "changed" },
+    { id: "other" },
+    { status: "EDITING" },
+  ])
+    assert.throws(() => check({ ...admitted, ...change }), /resume/);
 });

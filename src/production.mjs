@@ -136,13 +136,38 @@ export function recordFailure(history, candidate) {
   return failures;
 }
 
+export function resumeDeadline(prior, id, planHash, interruptedParent) {
+  requireThat(
+    prior.id === id &&
+      (interruptedParent === id ||
+        ["BLOCKED", "CANCELLED"].includes(prior.status)) &&
+      prior.planHash === planHash &&
+      !prior.output &&
+      !prior.sha256 &&
+      Number.isSafeInteger(prior.deadline),
+    "resume",
+  );
+  // A rejected revision or resume has not earned a new deadline or lineage.
+  if (prior.parent)
+    requireThat(
+      prior.stages?.some(
+        (stage) => stage.role === "intake" && stage.status === "completed",
+      ),
+      "incomplete parent intake, retry the original parent",
+    );
+  return prior.deadline;
+}
+
 export async function production(
   brief,
   base,
   { parent = null, resume = false } = {},
 ) {
   const plan = await normalize(brief);
-  requireThat(plan.frames, "authored plan");
+  requireThat(
+    plan.schema === "kujo.videoops.brief/v2" && plan.frames,
+    "authored plan",
+  );
   const id = brief.id + "-" + randomUUID();
   const w = path.join(runsRoot, id);
   await fs.mkdir(runsRoot, { recursive: true, mode: 0o700 });
@@ -342,13 +367,12 @@ export async function production(
           });
         }
         if (resume) {
-          requireThat(
-            (state.interruptedParent ||
-              ["BLOCKED", "CANCELLED"].includes(prior.status)) &&
-              prior.planHash === state.planHash,
-            "resume",
+          state.deadline = resumeDeadline(
+            prior,
+            parent,
+            state.planHash,
+            state.interruptedParent,
           );
-          state.deadline = prior.deadline;
         }
       }
       requireThat(state.deadline > Date.now(), "deadline");
