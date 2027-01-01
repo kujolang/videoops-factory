@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "fingerprint": "9d40a7c4fc566752f956c79d16331775c177190a03465c8af11723a08a39c82e",
+  "fingerprint": "8721323974af5acb3b6b6fcbd49e4b1c75ece283f982880f94ea826a2c66b232",
   "criteria": [
     {
       "id": 1,
@@ -182,7 +182,7 @@
       "name": "Independent review and repair",
       "owner": "Critic",
       "command": "node --test tests/production.test.mjs tests/review.test.mjs",
-      "evidence": "Real technical rejection, corrected child, new ledger and three-failure ceiling regression. Positive approval, promotion and stale rejection use fixtures.",
+      "evidence": "Real technical rejection, corrected child, new ledger and three-failure ceiling regression. Positive approval, promotion and stale rejection use fixtures. Solo-owner playback evidence checked at 571729a on three local ledgers and synthetic regression cases. See docs/QUALIFICATION.md.",
       "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
       "revision": "847ae81",
       "runs": [

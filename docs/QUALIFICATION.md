@@ -50,3 +50,21 @@ A clean macOS archive at b4fea62 installed dependencies, passed setup, doctor an
 Continue on main from the acceptance manifest. Re-run setup and doctor, then npm run verify. Keep failed receipts. The acceptance command checks the retained evidence and source fingerprint. It does not rerender films, fetch CI or confer approval. Refresh affected evidence after changes. Use the listed commands as starting points. Private recordings are intentionally excluded. Remaining work includes automatic generation integration, arbitrary track editing and stem mixing, per-scene reuse, a full cold/warm benchmark matrix and wider ecosystem adapters. Rights are supplied by the operator. Static title holds triggered freeze warnings on several drafts and require inspection before approval. Keep unsupported capabilities visible. Rolling back requires the prior checkout with matching dependencies and a separate runtime. Preserve original workspaces and never migrate a PASS onto new bytes.
 
 The [upstream snapshot](upstreams.json) records the installed commits, license, authority and remote HEAD at qualification. Agents, Workflows and Bloodshot have newer upstream commits. No automatic upgrades were applied. Recheck pins and rerun contract and render tests before adoption.
+
+## Solo owner review check
+
+Revision 571729a adds a read-only projection of the pinned VideoOps review
+service. The controller and contract changes concern evidence inspection only.
+The renderer, media handling, provider configuration and promotion rules are
+unchanged. The earlier production measurements retain their original revisions.
+
+The canonical review tests exercised a human perceptual pass combined with
+a separate technical pass, a later superseding agent decision, a pending
+decision, edited bytes and changed evidence. They checked that inspection left
+the ledger file and modification time intact. The positive test uses a fixture.
+
+The same reader checked the three existing, owner-reviewed Tidebook ledgers
+locally. All three matched the candidate and human decision IDs in the
+[Product Launch Factory record](https://github.com/kujolang/product-launch-factory/blob/25799d60758fa4da8d73540bbb559182b61d4b15/docs/qualification/campaign/owner-film-review.json).
+Their ledger modification times stayed unchanged. These reviews belong to
+that campaign and confer no approval on this factory's qualification films.
