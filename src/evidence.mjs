@@ -68,6 +68,7 @@ export async function exportRun(id, dir, redacted = false) {
     "assets/registry.json",
     "review/decision.json",
     "review/evidence/delivery.json",
+    "review/evidence/cue-check.json",
     "output/delivery.json",
     "output/metadata.json",
     "review/evidence/technical-checks.json",

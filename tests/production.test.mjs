@@ -180,3 +180,26 @@ test("media subprocess receives no inherited provider secrets and expired assets
     delete process.env[key];
   }
 });
+
+test("overall loudness cannot conceal silent caption intervals", async () => {
+  const { silentCues } = await import("../src/quality.mjs");
+  const plan = await normalize({
+    ...b,
+    scenes: ["one", "two", "three"].map((caption) => ({
+      headline: caption,
+      caption,
+      frames: 72,
+    })),
+  });
+  assert.deepEqual(
+    silentCues("silence_start: 1.01\nsilence_end: 9.002", plan),
+    ["scene-2", "scene-3"],
+  );
+  assert.deepEqual(
+    silentCues(
+      "silence_start: 1.01\nsilence_end: 3.005\nsilence_start: 4.5\nsilence_end: 6.01",
+      plan,
+    ),
+    [],
+  );
+});

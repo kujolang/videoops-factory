@@ -63,6 +63,34 @@ export async function extract(video, frames, folder) {
     }),
   );
 }
+// Flag captions whose whole frame interval lies in measured silence.
+// Audible material is not evidence of speech intelligibility or approval.
+export function silentCues(log, plan) {
+  const ranges = [];
+  let start;
+  for (const [, event, raw] of log.matchAll(
+    /silence_(start|end): ([0-9.]+)/g,
+  )) {
+    if (event === "start") start = Number(raw);
+    else if (start !== undefined) {
+      ranges.push([start, Number(raw)]);
+      start = undefined;
+    }
+  }
+  if (start !== undefined) ranges.push([start, plan.duration]);
+  const epsilon = 1 / plan.fps;
+  return plan.scenes
+    .filter(
+      (s) =>
+        s.caption &&
+        ranges.some(
+          ([from, to]) =>
+            from <= s.start + epsilon && to >= s.start + s.duration - epsilon,
+        ),
+    )
+    .map((s) => s.id);
+}
+
 export async function qualify(workspace, plan, picture, voice) {
   const file = path.join(workspace, "output/candidate.mp4");
   const folder = path.join(workspace, "review/evidence");
@@ -137,8 +165,20 @@ export async function qualify(workspace, plan, picture, voice) {
     "-vf",
     "blackdetect=d=0.5:pix_th=0.02,freezedetect=d=2",
   ];
-  if (voice) args.push("-af", "ebur128=peak=true:framelog=verbose");
+  if (voice)
+    args.push(
+      "-af",
+      "silencedetect=n=-42dB:d=0.4,ebur128=peak=true:framelog=verbose",
+    );
   const { err } = await media("ffmpeg", [...args, "-f", "null", "-"]);
+  if (voice) {
+    const missing = silentCues(err, plan);
+    await fs.writeFile(
+      path.join(folder, "cue-check.json"),
+      JSON.stringify({ missing, thresholdDb: -42, minimumSeconds: 0.4 }),
+    );
+    requireThat(!missing.length, "silent narration cues " + missing.join(", "));
+  }
   const warnings = err
     .split("\n")
     .filter((x) => /black_start|freeze_start/.test(x));
