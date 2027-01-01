@@ -1,0 +1,46 @@
+{
+  "asOf": "2027-01-01 UTC",
+  "method": "git ls-remote URL HEAD",
+  "repositories": {
+    "kujo-agents": {
+      "url": "https://github.com/kujolang/kujo-agents.git",
+      "commit": "a7e9d0236d6e64b5db30273b32f4ad8c124f5173",
+      "observedHead": "76cf1679166e5a070e44b06981f95f20a0121d72",
+      "drift": true,
+      "license": "MIT",
+      "authority": "review authority, scoped media CLI, role definitions",
+      "verification": "live-local and provider fixtures",
+      "decision": "retain tested revision"
+    },
+    "kujo-workflows": {
+      "url": "https://github.com/kujolang/kujo-workflows.git",
+      "commit": "d766eae4fd9a131e51c34796d029fd3bc6974689",
+      "observedHead": "3bc537d6dca36afb8771604bf26885352da173f4",
+      "drift": true,
+      "license": "MIT",
+      "authority": "production initializer and workflow manifests",
+      "verification": "initializer exercised, remaining entries catalogued",
+      "decision": "retain tested revision"
+    },
+    "kujo-skills": {
+      "url": "https://github.com/kujolang/kujo-skills.git",
+      "commit": "3e390e694608cca014f95016a60d38316d23e37b",
+      "observedHead": "3e390e694608cca014f95016a60d38316d23e37b",
+      "drift": false,
+      "license": "MIT",
+      "authority": "advisory role context only",
+      "verification": "catalogued and hashed",
+      "decision": "retain tested revision"
+    },
+    "bloodshot": {
+      "commit": "a08a238ef37841e9a03dfda31c40f7a56df5bb70",
+      "url": "https://github.com/anomalyco/bloodshot.git",
+      "observedHead": "d38ad2d78d4d852b6efe1e6a5ff682a4772ab0db",
+      "drift": true,
+      "license": "MIT",
+      "authority": "optional native compiler and renderer, dedicated offline worker",
+      "verification": "native and hybrid samples",
+      "decision": "retain tested revision"
+    }
+  }
+}

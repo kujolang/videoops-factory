@@ -1,0 +1,250 @@
+{
+  "loss": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "02358765601672e5e5851f12ad12a0eb4141438b45edee84fa48329f51a01850",
+    "elapsedMs": 2727,
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 33546,
+    "samples": 3,
+    "warnings": 1,
+    "audio": null,
+    "deadlinePreserved": true,
+    "freeSpaceRefusal": true
+  },
+  "multi": {
+    "engine": "hybrid",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "69045345fc2696f2998703e39224a6c4d3e768ae7d51e8acaff2b9b4da6afdda",
+    "elapsedMs": 6340,
+    "width": 1920,
+    "height": 1080,
+    "frames": 216,
+    "fps": "24/1",
+    "bytes": 274584,
+    "samples": 9,
+    "warnings": 0,
+    "audio": {
+      "lufs": -16.4,
+      "peak": -1.5
+    },
+    "plate": "777f8c3ce6fe45ab30c7896c56d79dc1b8c78fae05ac13601313f2b53cd203b5",
+    "rejected": "90562154353244429acd33edcc6446b57c74c3e75f4a28210e799e6c96f29305",
+    "sameSamples": true,
+    "cues": {
+      "missing": [],
+      "thresholdDb": -42,
+      "minimumSeconds": 0.4
+    },
+    "speechOnsetsSeconds": [
+      3.004729,
+      6.008979
+    ],
+    "seams": [
+      {
+        "frame": 71,
+        "file": "sample-003.jpg",
+        "sha256": "aaee536dfb014af13ddd33ae23ca615b573faa3b9c09d78a03890ec47e68cab7"
+      },
+      {
+        "frame": 72,
+        "file": "sample-004.jpg",
+        "sha256": "433be1f7fd6999802f8f325ef6c6122ab363e3751afb50c35c101695ad4e4c03"
+      },
+      {
+        "frame": 143,
+        "file": "sample-006.jpg",
+        "sha256": "875932bcc72d2ecde0dcd9a56ff6e3102c98e4e77809173fa4927d11cdefcee0"
+      },
+      {
+        "frame": 144,
+        "file": "sample-007.jpg",
+        "sha256": "2bfb55691d9e5932a2bde5be01fa39ffe116df68e5c7d8888eabadf747fd36ac"
+      }
+    ]
+  },
+  "launch": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "2e55be86980daa3972df6c79168b54314927ccda3cca7542c999ae7a04b7d539",
+    "elapsedMs": 98621,
+    "width": 1920,
+    "height": 1080,
+    "frames": 360,
+    "fps": "30/1",
+    "bytes": 4886132
+  },
+  "social": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "56f47b0ac82cbf705b05b88d192d2e698cfb8c767445e0e75bab8e5c0a118876",
+    "elapsedMs": 93951,
+    "width": 1080,
+    "height": 1920,
+    "frames": 360,
+    "fps": "30/1",
+    "bytes": 4848862
+  },
+  "native": {
+    "engine": "bloodshot",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "276281c575f1ebd0c33390f31d5f421e286a6066648603777f0aa9f862a0e10a",
+    "elapsedMs": 29492,
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 27122,
+    "samples": 3,
+    "warnings": 0,
+    "audio": null
+  },
+  "hybrid": {
+    "engine": "hybrid",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "faf9c2028208b9389b28086d0927a40ce6a09c22e5cadef75759e8d55c2bf692",
+    "elapsedMs": 69226,
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 76104,
+    "samples": 3,
+    "warnings": 0,
+    "audio": null,
+    "plate": "6a85e8322895a3fc5913513f5279915fc0aafb31da9531c548b33d7f5556538f"
+  },
+  "revision": {
+    "engine": "hybrid",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "faf9c2028208b9389b28086d0927a40ce6a09c22e5cadef75759e8d55c2bf692",
+    "elapsedMs": 3274,
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 76104,
+    "samples": 3,
+    "warnings": 0,
+    "audio": null
+  },
+  "browser": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "02358765601672e5e5851f12ad12a0eb4141438b45edee84fa48329f51a01850",
+    "elapsedMs": 29555,
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 33546,
+    "samples": 3,
+    "warnings": 1,
+    "audio": null
+  },
+  "square": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "8c8312d2c94c6df5b648e7c796655cfe12ce7ae4cd6f5556df6687e90ef0b7e2",
+    "elapsedMs": 60893,
+    "width": 1080,
+    "height": 1080,
+    "frames": 96,
+    "fps": "24/1",
+    "bytes": 46979,
+    "samples": 6,
+    "warnings": 0,
+    "audio": null
+  },
+  "portrait": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "f5e312f208f11efa478fdad21d371b54237bf4bd2635fa292bac7c8b75888f31",
+    "elapsedMs": 78389,
+    "width": 1080,
+    "height": 1920,
+    "frames": 96,
+    "fps": "24/1",
+    "bytes": 50965,
+    "samples": 6,
+    "warnings": 1,
+    "audio": null
+  },
+  "spanish": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "be3298e8d8a3e191d4d981658b5352574e9ddfeaf32cd7ac7cf18029b1221c11",
+    "elapsedMs": 27054,
+    "width": 1080,
+    "height": 1350,
+    "frames": 72,
+    "fps": "24/1",
+    "bytes": 35296,
+    "samples": 3,
+    "warnings": 1,
+    "audio": {
+      "lufs": -19,
+      "peak": -6.1
+    }
+  },
+  "tutorial": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "7bead35a0c44eb7734e2c05c82fd15b42f862184bb7a27be5b9ec28a9f53cfe9",
+    "elapsedMs": 340284,
+    "width": 1920,
+    "height": 1080,
+    "frames": 2880,
+    "fps": "24/1",
+    "bytes": 976077,
+    "samples": 36,
+    "warnings": 12,
+    "audio": {
+      "lufs": -17.1,
+      "peak": -1.5
+    }
+  },
+  "recovery": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "1ababedf9a1879aef5957573d19fefd2733162f2d30732dbaffa30f4155e8ac3",
+    "elapsedMs": 2656,
+    "width": 1920,
+    "height": 1080,
+    "frames": 90,
+    "fps": "30/1",
+    "bytes": 29910,
+    "samples": 3,
+    "warnings": 1,
+    "audio": null
+  },
+  "clean": {
+    "engine": "hyperframes",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "32832a5d9335805a001659ef20c78023e4283cd96119518b96155f24c3932302",
+    "elapsedMs": 87554,
+    "width": 1080,
+    "height": 1080,
+    "frames": 270,
+    "fps": "30/1",
+    "bytes": 89846,
+    "samples": 9,
+    "warnings": 3,
+    "audio": null
+  },
+  "linux": {
+    "engine": "bloodshot",
+    "status": "REVIEW_INCOMPLETE",
+    "sha256": "6ccc6f2b9ea57ddf1d205559f1c92661c120c04bb778d196eb86acdc3deab088",
+    "elapsedMs": 40418,
+    "job": "https://github.com/kujolang/videoops-factory/actions/runs/53062047947/job/164309150673",
+    "tests": [
+      23,
+      36,
+      23
+    ]
+  }
+}

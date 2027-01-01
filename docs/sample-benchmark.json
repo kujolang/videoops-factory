@@ -1,0 +1,38 @@
+{
+  "platform": "darwin",
+  "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+  "video": "2e55be86980daa3972df6c79168b54314927ccda3cca7542c999ae7a04b7d539",
+  "frames": [
+    0,
+    23,
+    47,
+    71,
+    95,
+    119,
+    143,
+    167,
+    191,
+    215,
+    239,
+    263,
+    287,
+    311,
+    335,
+    359
+  ],
+  "samples": {
+    "separate": [
+      8018,
+      6696,
+      7386
+    ],
+    "batched": [
+      920,
+      907,
+      813
+    ]
+  },
+  "units": "ms",
+  "identical": true,
+  "improvement": 0.8772001083130246
+}

@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "fingerprint": "8f822cab043125496f283a29660547f686a748c437fee6495353d8e461087598",
+  "criteria": [
+    {
+      "id": 1,
+      "name": "Legacy render parity",
+      "owner": "Editor",
+      "command": "node bin/videoops-factory.mjs replay examples/launch-brief.json examples/launch-plan.json && node bin/videoops-factory.mjs replay examples/social-brief.json examples/social-plan.json",
+      "evidence": "Two real 360-frame campaigns and aggregate regression tests. Operator replay excluded inference.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "launch",
+        "social"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 2,
+      "name": "Team and workflow contracts",
+      "owner": "Producer",
+      "command": "npm run doctor && node bin/videoops-factory.mjs catalog",
+      "evidence": "Six agents, six workflow manifests and 37 skills. Production initializer and actual handoffs exercised in replay.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "launch"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 3,
+      "name": "Intake convergence",
+      "owner": "Producer",
+      "command": "node --test tests/production.test.mjs",
+      "evidence": "Canonical request digest and conflict checks, plain text, local structured planning, authored normalization and legacy 360-frame CTA preservation. No arbitrary PackWrite conversion.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "launch",
+        "browser"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 4,
+      "name": "Independent branding",
+      "owner": "Creative Director",
+      "command": "node bin/videoops-factory.mjs run examples/field-guide.json",
+      "evidence": "Paper palette, French square titles without Kujo assets.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "b4fea62",
+      "runs": [
+        "clean"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 5,
+      "name": "Editable browser production",
+      "owner": "Editor",
+      "command": "node bin/videoops-factory.mjs run examples/tide.json",
+      "evidence": "Browser checks, editable HTML, preview, rendered frames and full decode.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "browser"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 6,
+      "name": "Native Bloodshot",
+      "owner": "Native editor",
+      "command": "node bin/videoops-factory.mjs run examples/bloodshot.json",
+      "evidence": "Blood painter compiled on a prepared Linux CPU worker. 72 real frames.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "native",
+        "linux"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 7,
+      "name": "Hybrid production",
+      "owner": "Editor",
+      "command": "node bin/videoops-factory.mjs run examples/hybrid.json",
+      "evidence": "Two cuts, nine identical before/after samples and hashed native plate. Corrected speech starts within a frame of the two later cues. Listening approval pending.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "hybrid",
+        "multi"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 8,
+      "name": "Long and localized media",
+      "owner": "Media operator",
+      "command": "node bin/videoops-factory.mjs run examples/field-guide.json",
+      "evidence": "Two minutes of local speech, Spanish 4:5 narration, French captions, silent footage. Private audio excluded.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "tutorial",
+        "spanish",
+        "clean",
+        "portrait"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 9,
+      "name": "Four delivery formats",
+      "owner": "Editor",
+      "command": "node --test tests/production.test.mjs",
+      "evidence": "Distinct workspaces, verified profiles and sampled renders for all four formats.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "browser",
+        "square",
+        "portrait",
+        "spanish"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 10,
+      "name": "Provider permissions and budgets",
+      "owner": "Producer",
+      "command": "source .runtime/venv/bin/activate && PYTHONDONTWRITEBYTECODE=1 bash .runtime/deps/kujo-agents/videoops/tools/tests/run.sh && node --test tests/production.test.mjs",
+      "evidence": "76 canonical offline tests including concurrent spend, uncertain transport and reconciliation. CLI grant checks, live local planning and speech import. No live paid spend.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "spanish"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 11,
+      "name": "Rights and credential boundaries",
+      "owner": "Asset Scout",
+      "command": "npm run verify",
+      "evidence": "Missing and expired rights, remote hosts, traversal, symlinks, media subprocess environment and provider credential allowlist. Operator clearance and trusted inputs still required.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "portrait"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 12,
+      "name": "Independent review and repair",
+      "owner": "Critic",
+      "command": "node --test tests/production.test.mjs tests/review.test.mjs",
+      "evidence": "Real technical rejection, corrected child, new ledger and three-failure ceiling regression. Positive approval, promotion and stale rejection use fixtures.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "multi",
+        "revision"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 13,
+      "name": "Recovery and resource limits",
+      "owner": "Operator",
+      "command": "node scripts/qualify-recovery.mjs",
+      "evidence": "Cancellation and SIGKILL at technical handoff. Injected low disk refused. Child reused validated picture and deadline. Active worker loss requires operator inspection.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [
+        "recovery",
+        "loss"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 14,
+      "name": "Standalone evidence",
+      "owner": "Operator",
+      "command": "node --test tests/production.test.mjs",
+      "evidence": "Real success and failure bundles verified offline under network denial. Tamper tests passed.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "native"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 15,
+      "name": "Operator interfaces",
+      "owner": "Operator",
+      "command": "node scripts/qualify-floor.mjs ID",
+      "evidence": "Use CHROME and a captioned ID. Chrome mobile/desktop, SDK 1.32.2 stdio client and CLI agree on pending review.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "8542663",
+      "runs": [
+        "tutorial",
+        "native"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 16,
+      "name": "Clean installation and rollback",
+      "owner": "Maintainer",
+      "command": "npm ci --ignore-scripts && npm run setup && npm run doctor && npm run verify",
+      "evidence": "Clean side-by-side installs, doctor, verify and switch back passed on each host with 23/36/23 tests. Dockerfile built and native draft rendered on Ubuntu. No in-place migrations.",
+      "scope": "Intel macOS at 42800b8 and Ubuntu 24.04 x86-64 at eb5ccc0. Previous release tree 731941d.",
+      "revision": "eb5ccc0",
+      "runs": [
+        "clean",
+        "linux"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/qualification-runs.json"
+    },
+    {
+      "id": 17,
+      "name": "Measured optimization",
+      "owner": "Editor",
+      "command": "node scripts/benchmark-samples.mjs VIDEO",
+      "evidence": "docs/sample-benchmark.json records three paired runs with the same 16 decoded sample hashes. Scope is extraction only.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "65dab1f",
+      "runs": [
+        "launch"
+      ],
+      "status": "verified",
+      "next": "",
+      "path": "docs/sample-benchmark.json"
+    },
+    {
+      "id": 18,
+      "name": "Accurate release documentation",
+      "owner": "Maintainer",
+      "command": "node scripts/check-docs.mjs",
+      "evidence": "docs/QUALIFICATION.md and docs/PRODUCTION.md identify the preview limits and missing evidence.",
+      "scope": "macOS x64, Node 26.12.1, local trusted inputs. Native worker on Ubuntu x86-64.",
+      "revision": "847ae81",
+      "runs": [],
+      "status": "verified",
+      "next": "",
+      "path": "docs/QUALIFICATION.md"
+    }
+  ]
+}
