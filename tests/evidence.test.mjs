@@ -107,3 +107,22 @@ test("MCP returns full evidence or a bounded summary for either generation", asy
   }
   await assert.rejects(call({ summary: "yes" }), /arguments/);
 });
+
+test("stdio drains oversized messages and processes the following request", async () => {
+  const { command } = await import("../src/process.mjs");
+  const ping = JSON.stringify({ jsonrpc: "2.0", id: "café", method: "ping" });
+  const input = ping + "\r\n" + "x".repeat(256 * 1024) + "\n" + ping;
+  const { out } = await command(
+    process.execPath,
+    ["bin/videoops-factory.mjs", "mcp"],
+    { input },
+  );
+  const responses = out
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(responses.length, 3);
+  assert.deepEqual(responses[0], { jsonrpc: "2.0", id: "café", result: {} });
+  assert.equal(responses[1].error.code, -32602);
+  assert.deepEqual(responses[2], responses[0]);
+});

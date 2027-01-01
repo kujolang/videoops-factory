@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { profiles } from "./profiles.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -129,26 +130,47 @@ export async function message({ method, params }) {
   }
   throw Error("Unsupported method");
 }
+// Keep only one bounded frame even when a sender never completes its line.
+// Retain the existing UTF-16 code unit limit and accept fragmented UTF-8.
+async function* requests(input) {
+  input.setEncoding("utf8");
+  let line = "";
+  for await (const chunk of input) {
+    let start = 0;
+    while (start < chunk.length) {
+      const newline = chunk.indexOf("\n", start);
+      const end = newline === -1 ? chunk.length : newline;
+      if (line !== null)
+        line =
+          line.length + (end - start) > 65536
+            ? null
+            : line + chunk.slice(start, end);
+      if (newline === -1) break;
+      yield line;
+      line = "";
+      start = end + 1;
+    }
+  }
+  if (line !== "") yield line;
+}
 export async function mcp() {
-  const { createInterface } = await import("node:readline");
-  for await (const line of createInterface({ input: process.stdin })) {
-    let id = null;
+  for await (const line of requests(process.stdin)) {
+    let id = null,
+      response;
     try {
-      requireThat(line.length <= 65536, "request length");
+      requireThat(line !== null, "request length");
       const req = JSON.parse(line);
       if (req.id === undefined) continue;
       id = req.id;
-      console.log(
-        JSON.stringify({ jsonrpc: "2.0", id, result: await message(req) }),
-      );
+      response = { jsonrpc: "2.0", id, result: await message(req) };
     } catch {
-      console.log(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          error: { code: -32602, message: "Unavailable request or evidence" },
-        }),
-      );
+      response = {
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32602, message: "Unavailable request or evidence" },
+      };
     }
+    if (!process.stdout.write(JSON.stringify(response) + "\n"))
+      await once(process.stdout, "drain");
   }
 }
