@@ -16,3 +16,40 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run verify
       - run: npm audit --omit=dev
+  qualify-linux:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Prepare clean host
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-venv
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 731941d741e72d2279b6d37f02dad76155f43956
+          path: .runtime/previous
+          persist-credentials: false
+      - name: Verify isolated upgrade and rollback
+        run: |
+          for tree in .runtime/previous .; do
+            (cd "$tree" && npm ci --ignore-scripts && npm run setup && npm run doctor && npm run verify) || exit 1
+          done
+          (cd .runtime/previous && npm run doctor && npm run verify)
+      - name: Render a native film on a clean disconnected worker
+        run: |
+          sh scripts/worker.sh setup
+          worker=$(sh scripts/worker.sh start)
+          trap 'docker stop "$worker"' EXIT
+          export VIDEOOPS_BLOODSHOT_CONTAINER="$worker"
+          node bin/videoops-factory.mjs run examples/bloodshot.json || {
+            cat .runtime/runs/*/production/bloodshot/build.json
+            exit 1
+          }
